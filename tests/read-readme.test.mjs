@@ -1,10 +1,12 @@
 /**
  * Тесты превью Markdown (`read_readme`).
  *
- * Плагин состоит из двух частей, и у каждой свой риск:
+ * Плагин состоит из трёх частей, и у каждой свой риск:
  *
  * - **рендерер** — внешние данные из чужого README. Ошибка здесь это не
  *   «некрасиво», а исполнение чужого кода в IDE;
+ * - **вкладка** — превью живёт в ленте редактора через `editor.api.openView`,
+ *   и не должно ломать остальные вкладки;
  * - **пункт меню** — появляется через `explorer.api` и должен исчезать
  *   вместе с плагином, иначе остаётся «мёртвый» пункт.
  *
@@ -15,7 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { bundledPluginsDir, loadPlugin } from './harness.mjs';
+import { FakeCapabilities, bundledPluginsDir, loadPlugin } from './harness.mjs';
 import { inline, outline, renderMarkdown, slug } from '../src-tauri/resources/plugins/read_readme/lib/markdown.js';
 
 const plugins = bundledPluginsDir();
@@ -179,7 +181,7 @@ test('md: inline без ссылок не создаёт ссылки', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Пункт меню в проводнике
+// Вкладка и меню
 // ---------------------------------------------------------------------------
 
 /**
@@ -208,6 +210,24 @@ function fakeExplorer() {
   };
 }
 
+/**
+ * Заглушка редактора: запоминает открытые вкладки-превью.
+ *
+ * Контракт `editor.api.openView`: `render()` возвращает DOM вкладки.
+ */
+function fakeEditor() {
+  const views = new Map();
+  return {
+    views,
+    api: {
+      openView(id, name, spec) {
+        views.set(id, { name, spec });
+      },
+      isViewOpen: (id) => views.has(id),
+    },
+  };
+}
+
 /** Минимальный `core.fs`: только чтение текста. */
 function fakeFs(files) {
   return {
@@ -220,6 +240,24 @@ function fakeFs(files) {
       return files[path];
     },
   };
+}
+
+/** Загрузить плагин с готовыми `explorer.api` и `editor.api`. */
+async function loadPreview(files) {
+  const explorer = fakeExplorer();
+  const editor = fakeEditor();
+
+  const capabilities = new FakeCapabilities();
+  await capabilities.provide('explorer', 'explorer.api', explorer.api);
+  await capabilities.provide('editor', 'editor.api', editor.api);
+
+  const plugin = await loadPlugin(join(plugins, 'read_readme'), {
+    services: { 'core.fs': fakeFs(files) },
+    capabilities,
+  });
+
+  await plugin.activate();
+  return { plugin, explorer, editor };
 }
 
 test('read_readme: пункт меню показывается только для .md', async () => {
@@ -274,36 +312,87 @@ test('read_readme: команда рендеринга доступна друг
 });
 
 test('read_readme: превью не открывается для не-Markdown файла', async () => {
-  const plugin = await loadPlugin(join(plugins, 'read_readme'), {
-    services: { 'core.fs': fakeFs({ 'C:\\p\\a.rs': 'fn main() {}' }) },
-  });
-  await plugin.activate();
+  const { plugin, editor } = await loadPreview({ 'C:\\p\\a.rs': 'fn main() {}' });
 
   const ok = await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\a.rs' });
   assert.equal(ok, false, 'посторонний файл отвергнут');
-  assert.equal(plugin.ctx.ui.slots.length, 0, 'окно не создавалось');
+  assert.equal(editor.views.size, 0, 'вкладка не создавалась');
 
   await plugin.deactivate();
 });
 
-test('read_readme: превью читает файл и показывает его в overlay', async () => {
-  const plugin = await loadPlugin(join(plugins, 'read_readme'), {
-    services: {
-      'core.fs': fakeFs({ 'C:\\p\\README.md': '# Проект\n\nОписание.' }),
-    },
+test('read_readme: превью открывается вкладкой, а не модалкой', async () => {
+  const { plugin, editor } = await loadPreview({
+    'C:\\p\\README.md': '# Проект\n\nОписание.',
   });
-  await plugin.activate();
 
   const ok = await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\README.md' });
   assert.equal(ok, true, 'превью открылось');
 
-  const slot = plugin.ctx.ui.slots.at(-1);
-  assert.equal(slot.region, 'overlay', 'превью в overlay');
+  assert.equal(editor.views.size, 1, 'вкладка создана');
+  const [id, view] = [...editor.views.entries()][0];
+  assert.ok(id.includes('README.md'), `ключ вкладки содержит файл: ${id}`);
+  assert.ok(view.name.includes('превью'), `имя вкладки: ${view.name}`);
+
+  // Модалки больше нет: окно не должно занимать `overlay`.
+  assert.equal(plugin.ctx.ui.slots.length, 0, 'модалка не создаётся');
+
+  await plugin.deactivate();
+});
+
+test('read_readme: содержимое вкладки — готовый DOM с разметкой', async () => {
+  const { plugin, editor } = await loadPreview({
+    'C:\\p\\README.md': '# Заголовок\n\n| a | b |\n|---|---|\n| 1 | 2 |\n',
+  });
+
+  await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\README.md' });
+
+  const view = [...editor.views.values()][0];
+  const dom = view.spec.render();
+  assert.ok(dom, 'render вернул DOM');
+  assert.equal(dom.className, 'md-preview');
+
+  // Разметка лежит в теле документа, а не в корне: корень — контейнер
+  // с оглавлением и текстом.
+  const body = dom.querySelector('.md-preview__body');
+  assert.ok(body, 'тело документа создано');
+  assert.ok(body.innerHTML.includes('<h1'), 'заголовок отрисован');
+  assert.ok(body.innerHTML.includes('<table>'), 'таблица отрисована');
+
+  await plugin.deactivate();
+});
+
+test('read_readme: один заголовок — оглавление не рисуется', async () => {
+  const { plugin, editor } = await loadPreview({ 'C:\\p\\a.md': '# Один\n\nтекст' });
+
+  await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\a.md' });
+  const view = [...editor.views.values()][0];
+  const dom = view.spec.render();
+
+  assert.equal(dom.querySelector('.md-preview__toc'), null, 'колонка из одной строки не нужна');
+
+  await plugin.deactivate();
+});
+
+test('read_readme: два заголовка — оглавление есть', async () => {
+  const { plugin, editor } = await loadPreview({ 'C:\\p\\a.md': '# Один\n\n## Два\n\nтекст' });
+
+  await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\a.md' });
+  const view = [...editor.views.values()][0];
+  const dom = view.spec.render();
+
+  const links = dom.querySelectorAll('.md-preview__toc-link');
+  assert.equal(links.length, 2, `ссылок в оглавлении: ${links.length}`);
 
   await plugin.deactivate();
 });
 
 test('read_readme: ошибка чтения показывается, а не глотается', async () => {
+  // Файл есть по `stat`, но читать его нельзя. Сервис подставляется ДО
+  // активации: плагин забирает его один раз при старте.
+  const capabilities = new FakeCapabilities();
+  await capabilities.provide('editor', 'editor.api', fakeEditor().api);
+
   const plugin = await loadPlugin(join(plugins, 'read_readme'), {
     services: {
       'core.fs': {
@@ -315,12 +404,19 @@ test('read_readme: ошибка чтения показывается, а не �
         },
       },
     },
+    capabilities,
   });
   await plugin.activate();
 
-  // Не должно бросить: причина показывается в окне превью.
+  // Не должно бросить: причина показывается уведомлением.
   const ok = await plugin.ctx.commands.execute('markdown.preview', { path: 'C:\\p\\a.md' });
   assert.equal(ok, false);
+
+  const notices = plugin.ctx.ui.notifications ?? [];
+  assert.ok(
+    notices.some((n) => String(n.message).includes('прочитать')),
+    `причина видна пользователю: ${JSON.stringify(notices)}`,
+  );
 
   await plugin.deactivate();
 });

@@ -1,23 +1,22 @@
 /**
- * Markdown Preview — превью `.md` по правой кнопке в проводнике.
+ * Markdown Preview — превью `.md` отдельной вкладкой.
  *
- * ## Зачем отдельный плагин
+ * ## Почему вкладка, а не модалка
  *
- * Превью — это чтение, а редактор — это правка. Смешивать их в одном плагине
- * значит усложнять редактор ради возможности, которая нужна реже. Здесь же
- * всё изолировано: свой рендерер, своя вкладка, свой стиль.
+ * Превью нужно сравнивать с кодом: открыл README, посмотрел, вернулся в
+ * файл. Модалка закрывает всё окно и требует закрыть её, чтобы вернуться.
+ * Вкладка живёт рядом с остальными, переключается кликом и не мешает.
+ *
+ * ## Как попадает в ленту вкладок
+ *
+ * Через `editor.api.openView()` — редактор даёт вкладку с произвольным
+ * содержимым. Плагин не знает, как устроена лента, и не рисует свою.
  *
  * ## Как попадает в меню
  *
  * Через `explorer.api.addMenuItem()` — проводник не знает ни про Markdown,
- * ни про превью. Пункт появляется только для файлов `.md` (`when`), а при
+ * ни про превью. Пункт появляется только для `.md` (`when`), а при
  * выгрузке плагина исчезает вместе с подпиской.
- *
- * ## Почему модалка, а не вкладка редактора
- *
- * Вкладка редактора — это `textarea` с подсветкой; вставить туда готовый HTML
- * нельзя. Отдельное окно поверх IDE даёт нормальную вёрстку: таблицы,
- * списки, блоки кода, картинки.
  *
  * ## Где рендерер
  *
@@ -40,42 +39,24 @@ const MAX_BYTES = 2 * 1024 * 1024;
 export async function activate(ctx) {
   const fs = /** @type {any} */ (await ctx.services.get('core.fs'));
 
-  /** @type {{ element: HTMLElement; dispose(): void } | null} */
-  let slot = null;
-  let backdrop = /** @type {HTMLElement | null} */ (null);
-  let card = /** @type {HTMLElement | null} */ (null);
-  let bodyEl = /** @type {HTMLElement | null} */ (null);
-  let tocEl = /** @type {HTMLElement | null} */ (null);
-  let titleEl = /** @type {HTMLElement | null} */ (null);
-
   /** @param {string} path */
   function baseName(path) {
     return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
   }
 
-  /** @param {string} text @param {'info'|'error'} [kind] */
-  function setBody(text, kind = 'info') {
-    if (!bodyEl) return;
-    bodyEl.replaceChildren();
-    const p = document.createElement('p');
-    p.className = kind === 'error' ? 'md-preview__error' : 'md-preview__note';
-    p.textContent = text;
-    bodyEl.appendChild(p);
-  }
-
-  function close() {
-    backdrop?.remove();
-    backdrop = null;
-    card = null;
-    bodyEl = null;
-    tocEl = null;
-    titleEl = null;
-    slot?.dispose();
-    slot = null;
+  /**
+   * Ключ вкладки превью.
+   *
+   * Отдельный от пути к файлу: иначе превью и текст одного README спорили бы
+   * за одну вкладку, и переключение на код закрывало бы превью.
+   */
+  /** @param {string} path */
+  function viewId(path) {
+    return `markdown-preview:${path}`;
   }
 
   /**
-   * Показать превью файла.
+   * Открыть превью вкладкой.
    *
    * @param {string} path
    * @returns {Promise<boolean>}
@@ -83,180 +64,126 @@ export async function activate(ctx) {
   async function openPreview(path) {
     if (!path || !MARKDOWN_EXT.test(path)) return false;
 
-    // Окно одно: повторный вызов обновляет содержимое, а не плодит модалки.
-    if (!backdrop) {
-      slot = await ctx.ui.slot('overlay', { scroll: false });
-
-      backdrop = document.createElement('div');
-      backdrop.className = 'ide-modal-backdrop md-preview__backdrop';
-      backdrop.style.pointerEvents = 'auto';
-
-      const cardEl = document.createElement('div');
-      cardEl.className = 'ide-modal-card md-preview';
-      cardEl.setAttribute('role', 'dialog');
-      cardEl.setAttribute('aria-modal', 'true');
-      cardEl.setAttribute('aria-label', 'Превью Markdown');
-      card = cardEl;
-
-      const head = document.createElement('div');
-      head.className = 'ide-modal-head md-preview__head';
-
-      titleEl = document.createElement('h2');
-      titleEl.className = 'ide-modal-title md-preview__title';
-      titleEl.textContent = 'Превью';
-
-      const actions = document.createElement('div');
-      actions.className = 'md-preview__actions';
-
-      const sourceBtn = document.createElement('button');
-      sourceBtn.type = 'button';
-      sourceBtn.className = 'md-preview__btn';
-      sourceBtn.textContent = 'Открыть в редакторе';
-      sourceBtn.dataset.action = 'source';
-
-      const closeBtn = document.createElement('button');
-      closeBtn.type = 'button';
-      closeBtn.className = 'md-preview__btn md-preview__btn--ghost';
-      closeBtn.setAttribute('aria-label', 'Закрыть');
-      closeBtn.textContent = '×';
-
-      actions.append(sourceBtn, closeBtn);
-      head.append(titleEl, actions);
-
-      const layout = document.createElement('div');
-      layout.className = 'md-preview__layout';
-
-      tocEl = document.createElement('nav');
-      tocEl.className = 'md-preview__toc';
-      tocEl.setAttribute('aria-label', 'Содержание');
-
-      bodyEl = document.createElement('div');
-      bodyEl.className = 'md-preview__body';
-
-      layout.append(tocEl, bodyEl);
-      cardEl.append(head, layout);
-      backdrop.appendChild(cardEl);
-      slot.element.appendChild(backdrop);
-
-      closeBtn.addEventListener('click', close);
-      backdrop.addEventListener('click', (event) => {
-        if (event.target === backdrop) close();
-      });
-
-      // Esc закрывает превью, но не даёт событию уйти в редактор.
-      const onKey = (/** @type {KeyboardEvent} */ event) => {
-        if (event.key === 'Escape' && backdrop) {
-          event.stopPropagation();
-          close();
-        }
-      };
-      window.addEventListener('keydown', onKey, true);
-      ctx.subscriptions.add({ dispose: () => window.removeEventListener('keydown', onKey, true) });
-
-      // «Открыть в редакторе» — обычное открытие файла: превью только читает.
-      sourceBtn.addEventListener('click', () => {
-        const current = cardEl.dataset.path;
-        if (!current) return;
-        ctx.events.emit('explorer:fileOpen', { path: current, name: baseName(current) });
-        close();
-      });
-
-      // Ссылки на заголовки внутри документа должны работать: браузерный
-      // переход по `#id` в модалке не сработает, прокручиваем сами.
-      bodyEl.addEventListener('click', (event) => {
-        const anchor = /** @type {HTMLElement} */ (event.target).closest('a');
-        if (!anchor) return;
-        const href = anchor.getAttribute('href') ?? '';
-        if (!href.startsWith('#')) return;
-        event.preventDefault();
-        const id = href.slice(1);
-        const target = bodyEl?.querySelector(`[id="${CSS.escape(id)}"]`);
-        if (target instanceof HTMLElement) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      });
-
-      backdrop.dataset.path = '';
-    }
-
-    // Ссылка на карточку хранится отдельно: `firstElementChild` у заглушки
-    // DOM в тестах отсутствует, и превью падало бы с `TypeError` вместо
-    // того, чтобы показать файл.
-    if (card) card.dataset.path = path;
-    if (titleEl) titleEl.textContent = baseName(path);
-
-    if (!fs) {
-      setBody('Сервис файлов недоступен: превью работает только в приложении.', 'error');
+    const editor = await ctx.capabilities.waitFor('editor.api', { timeoutMs: 2000 });
+    if (!editor) {
+      ctx.ui.notify('Превью Markdown: редактор недоступен.', { level: 'warn' });
       return false;
     }
 
-    setBody('Читаю файл…');
+    const editorApi = /** @type {{
+     *   openView(id: string, name: string, spec: {
+     *     render: () => HTMLElement;
+     *     onDispose?: () => void;
+     *     tooltip?: string;
+     *   }): void;
+     * }} */ (editor.api);
+
+    if (!fs) {
+      ctx.ui.notify('Превью Markdown: сервис файлов недоступен.', { level: 'warn' });
+      return false;
+    }
 
     let text;
     try {
       const stat = await fs.stat(path);
       if (!stat || stat.isDir) {
-        setBody(`Это не файл: ${path}`, 'error');
+        ctx.ui.notify(`Это не файл: ${path}`, { level: 'error' });
         return false;
       }
       if (typeof stat.size === 'number' && stat.size > MAX_BYTES) {
-        setBody(
-          `Файл больше ${Math.round(MAX_BYTES / 1024 / 1024)} МБ — превью не откроется. ` +
-            'Откройте его в редакторе.',
-          'error',
+        ctx.ui.notify(
+          `Файл больше ${Math.round(MAX_BYTES / 1024 / 1024)} МБ — превью не откроется.`,
+          { level: 'warn' },
         );
         return false;
       }
       text = await fs.readFile(path);
     } catch (error) {
-      setBody(`Не удалось прочитать файл: ${String(error)}`, 'error');
+      ctx.ui.notify(`Не удалось прочитать файл: ${String(error)}`, { level: 'error' });
       return false;
     }
 
     if (typeof text !== 'string') {
-      setBody('Файл прочитан не как текст.', 'error');
+      ctx.ui.notify('Файл прочитан не как текст.', { level: 'error' });
       return false;
     }
 
     // Рендерер экранирует всё, что пришло из файла, — вставлять можно.
-    if (bodyEl) bodyEl.innerHTML = renderMarkdown(text);
-
-    renderToc(outline(text));
+    editorApi.openView(viewId(path), `${baseName(path)} · превью`, {
+      tooltip: path,
+      render: () => buildPreview(text, path),
+    });
     return true;
   }
 
-  /** @param {Array<{ level: number; text: string; id: string }>} headings */
-  function renderToc(headings) {
-    if (!tocEl) return;
+  /**
+   * Собрать DOM превью: оглавление и текст.
+   *
+   * @param {string} text
+   * @param {string} path
+   */
+  function buildPreview(text, path) {
+    const root = document.createElement('div');
+    root.className = 'md-preview';
+    root.dataset.path = path;
 
-    // Один заголовок — это не оглавление: колонка только занимала бы место.
-    if (headings.length < 2) {
-      tocEl.replaceChildren();
-      tocEl.hidden = true;
-      return;
+    const headings = outline(text);
+
+    // Оглавление показываем только при двух и более заголовках: колонка из
+    // одной строки занимает место и ничего не даёт.
+    if (headings.length >= 2) {
+      const toc = document.createElement('nav');
+      toc.className = 'md-preview__toc';
+      toc.setAttribute('aria-label', 'Содержание');
+
+      const title = document.createElement('div');
+      title.className = 'md-preview__toc-title';
+      title.textContent = 'Содержание';
+      toc.appendChild(title);
+
+      for (const heading of headings) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'md-preview__toc-link';
+        link.style.paddingLeft = `${Math.max(0, heading.level - 1) * 10 + 8}px`;
+        link.textContent = heading.text;
+        link.addEventListener('click', () => {
+          const target = body.querySelector(`[id="${cssEscape(heading.id)}"]`);
+          if (target instanceof HTMLElement) {
+            target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }
+        });
+        toc.appendChild(link);
+      }
+      root.appendChild(toc);
     }
 
-    tocEl.hidden = false;
-    tocEl.replaceChildren();
+    const body = document.createElement('article');
+    body.className = 'md-preview__body';
+    body.innerHTML = renderMarkdown(text);
 
-    const title = document.createElement('div');
-    title.className = 'md-preview__toc-title';
-    title.textContent = 'Содержание';
-    tocEl.appendChild(title);
+    // Ссылки на заголовки внутри документа: браузерный переход по `#id`
+    // внутри вкладки не сработает — прокручиваем сами.
+    body.addEventListener('click', (event) => {
+      const anchor = /** @type {HTMLElement} */ (event.target).closest('a');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href') ?? '';
+      if (!href.startsWith('#')) return;
+      event.preventDefault();
+      const target = body.querySelector(`[id="${cssEscape(href.slice(1))}"]`);
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    });
 
-    for (const heading of headings) {
-      const link = document.createElement('button');
-      link.type = 'button';
-      link.className = 'md-preview__toc-link';
-      // Отступ по уровню: видно структуру документа.
-      link.style.paddingLeft = `${Math.max(0, heading.level - 1) * 10 + 8}px`;
-      link.textContent = heading.text;
-      link.addEventListener('click', () => {
-        const target = bodyEl?.querySelector(`[id="${CSS.escape(heading.id)}"]`);
-        if (target instanceof HTMLElement) {
-          target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        }
-      });
-      tocEl.appendChild(link);
-    }
+    root.appendChild(body);
+    return root;
+  }
+
+  /** @param {string} value */
+  function cssEscape(value) {
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(value);
+    return value.replace(/["\\]/g, '\\$&');
   }
 
   // --- Меню проводника ----------------------------------------------------
@@ -264,14 +191,8 @@ export async function activate(ctx) {
   /** @type {{ dispose(): void } | null} */
   let menuItem = null;
 
-  /**
-   * Подписать пункт на `explorer.api`.
-   *
-   * Возвращает `true`, если удалось. Отдельной функцией, потому что
-   * подписаться нужно и сразу, и позже — когда проводник появится.
-   */
   function attachMenuItem() {
-    if (menuItem) return true;
+    if (menuItem) return;
 
     void ctx.capabilities.find('explorer.api').then((handle) => {
       if (!handle || menuItem) return;
@@ -338,7 +259,7 @@ export async function activate(ctx) {
     ctx.commands.register(
       'markdown.render',
       /**
-       * Отрисовать Markdown в HTML, не открывая окно.
+       * Отрисовать Markdown в HTML, не открывая вкладку.
        *
        * Нужна тестам и другим плагинам: конвертер полезен сам по себе
        * (например, для экспорта или для подсказок с Markdown).
@@ -349,6 +270,4 @@ export async function activate(ctx) {
       'Markdown → HTML',
     ),
   );
-
-  ctx.subscriptions.add({ dispose: close });
 }

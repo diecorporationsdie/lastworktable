@@ -12,6 +12,7 @@
 
 import { EditorTab } from './tab.js';
 import { EditorView } from './view.js';
+import { ViewTab } from './view-tab.js';
 import { wordCompletion } from './word-completion.js';
 
 const AUTOSAVE_DELAY_MS = 700;
@@ -43,7 +44,7 @@ export class EditorWorkspace {
   #host;
   /** @type {HTMLElement} */
   #tabsBar;
-  /** @type {Map<string, EditorTab>} */
+  /** @type {Map<string, EditorTab | ViewTab>} */
   #tabs = new Map();
   /** @type {string | null} */
   #activePath = null;
@@ -114,12 +115,23 @@ export class EditorWorkspace {
     return this.#tabs.has(path);
   }
 
+  /**
+   * Открыта ли вкладка-превью с таким ключом.
+   * @param {string} id
+   */
+  isViewOpen(id) {
+    const tab = this.#tabs.get(id);
+    return tab?.isView === true;
+  }
+
   get tabs() {
     return [...this.#tabs.values()].map((t) => ({
       path: t.path,
       name: t.name,
       dirty: t.dirty,
       active: t.path === this.#activePath,
+      // `true` — вкладка не текстовый файл (превью, картинка).
+      view: t.isView === true,
     }));
   }
 
@@ -182,6 +194,42 @@ export class EditorWorkspace {
   }
 
   /**
+   * Открыть вкладку с произвольным содержимым: превью, картинка, что угодно.
+   *
+   * Ключ (`id`) должен быть уникальным, но не обязан быть путём к файлу:
+   * превью одного и того же `.md` — отдельная вкладка от самого файла, иначе
+   * переключение на текст закрывало бы превью.
+   *
+   * Если вкладка с таким ключом уже открыта, содержимое пересобирается:
+   * пользователь ждёт свежее превью после правки файла, а не кэш.
+   *
+   * @param {string} id
+   * @param {string} name
+   * @param {{ render: () => HTMLElement; onDispose?: () => void; tooltip?: string }} spec
+   */
+  openView(id, name, spec) {
+    const existing = this.#tabs.get(id);
+    if (existing) {
+      // Пересоздаём содержимое: файл мог измениться.
+      if (existing.isView === true) {
+        /** @type {ViewTab} */ (existing).dispose();
+        this.#tabs.delete(id);
+      } else {
+        this.#switchTo(id);
+        return;
+      }
+    }
+
+    const tab = new ViewTab(id, name, spec, {
+      onSelect: (p) => this.#switchTo(p),
+      onClose: (p) => this.close(p),
+    });
+    this.#tabs.set(id, tab);
+    this.#tabsBar.appendChild(tab.element);
+    this.#switchTo(id);
+  }
+
+  /**
    * Закрыть вкладку. Грязную — только с подтверждением: молча потерять
    * правки хуже, чем лишний диалог.
    *
@@ -190,6 +238,11 @@ export class EditorWorkspace {
   async requestClose(path) {
     const tab = this.#tabs.get(path);
     if (!tab) return;
+    // У вкладки-превью сохранять нечего.
+    if (tab.isView === true) {
+      this.close(path);
+      return;
+    }
     if (tab.dirty) {
       const choice = await this.#ctx.ui.confirm(
         `«${tab.name}» изменён. Сохранить перед закрытием?`,
@@ -207,7 +260,11 @@ export class EditorWorkspace {
   close(path) {
     const tab = this.#tabs.get(path);
     if (!tab) return;
-    tab.element.remove();
+    if (tab.isView === true) {
+      /** @type {ViewTab} */ (tab).dispose();
+    } else {
+      tab.element.remove();
+    }
     this.#tabs.delete(path);
     this.#diagnostics.delete(path);
     this.#syntax?.close?.(path);
@@ -409,8 +466,10 @@ export class EditorWorkspace {
     return wordCompletion(context);
   }
 
-  /** @param {EditorTab} tab */
+  /** @param {EditorTab | ViewTab} tab */
   async #writeTab(tab) {
+    // У вкладки-превью нет текста: записывать нечего и некуда.
+    if (tab.isView === true) return false;
     const content =
       this.#activePath === tab.path && this.#view ? this.#view.getValue() : tab.content;
     try {
@@ -453,9 +512,10 @@ export class EditorWorkspace {
     }
 
     // Текущее содержимое сохраняем в модель до пересоздания вида.
+    // У вкладки-превью содержимого нет — её `content` всегда пуст.
     if (this.#activePath && this.#view) {
       const current = this.#tabs.get(this.#activePath);
-      if (current) current.setContent(this.#view.getValue());
+      if (current && current.isView !== true) current.setContent(this.#view.getValue());
     }
 
     for (const tab of this.#tabs.values()) tab.setActive(tab.path === path);
@@ -471,7 +531,16 @@ export class EditorWorkspace {
     const tab = this.#tabs.get(path);
     if (!tab) return;
     this.#view?.dispose();
+    this.#view = null;
     this.#host.replaceChildren();
+
+    // Вкладка-превью отдаёт готовый DOM: `textarea` для неё не нужен.
+    if (tab.isView === true) {
+      const view = /** @type {ViewTab} */ (tab);
+      this.#host.appendChild(view.render());
+      this.#emitStatus();
+      return;
+    }
 
     const syntaxDoc = this.#syntax ? this.#syntax.open(path, tab.content) : null;
     this.#view = new EditorView({
@@ -501,6 +570,7 @@ export class EditorWorkspace {
   #reopenSyntaxDocuments() {
     if (!this.#syntax) return;
     for (const tab of this.#tabs.values()) {
+      if (tab.isView === true) continue;
       this.#syntax.close?.(tab.path);
       this.#syntax.open(tab.path, tab.content);
     }
@@ -516,8 +586,10 @@ export class EditorWorkspace {
    */
   #emitStatus(line, column) {
     const tab = this.#activePath ? this.#tabs.get(this.#activePath) : null;
-    const language = tab && this.#syntax ? this.#syntax.detect(tab.path) : null;
-    const problems = tab ? this.#diagnostics.get(tab.path)?.length ?? 0 : 0;
+    // У превью нет ни языка, ни диагностик: статусбар показывает только имя.
+    const isView = tab?.isView === true;
+    const language = !isView && tab && this.#syntax ? this.#syntax.detect(tab.path) : null;
+    const problems = !isView && tab ? this.#diagnostics.get(tab.path)?.length ?? 0 : 0;
     this.#statusListener?.({
       path: tab?.path ?? null,
       name: tab?.name ?? null,
@@ -536,9 +608,15 @@ export class EditorWorkspace {
   }
 
   async #persist() {
-    const paths = [...this.#tabs.keys()];
+    // Вкладки-превью не сохраняются: их id синтетический, и после перезапуска
+    // открывать по нему нечего.
+    const paths = [...this.#tabs.values()]
+      .filter((t) => t.isView !== true)
+      .map((t) => t.path);
     await this.#ctx.storage.set(STORAGE_OPEN_TABS, paths);
-    if (this.#activePath) await this.#ctx.storage.set(STORAGE_ACTIVE_TAB, this.#activePath);
+    if (this.#activePath && this.#tabs.get(this.#activePath)?.isView !== true) {
+      await this.#ctx.storage.set(STORAGE_ACTIVE_TAB, this.#activePath);
+    }
   }
 
   #showEmpty() {

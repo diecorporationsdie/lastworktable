@@ -1,7 +1,7 @@
 {
   "id": "explorer",
   "name": "Explorer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Дерево проекта: контекстные операции, фильтр, наблюдение за файлами",
   "entry": "index.js",
   "style": "style.css",
@@ -9,8 +9,8 @@
   "provides": [
     {
       "id": "explorer.api",
-      "version": "1.0.0",
-      "description": "Пункты контекстного меню файлов и папок"
+      "version": "1.1.0",
+      "description": "Пункты контекстного меню и перехват открытия файлов"
     }
   ]
 }

@@ -265,6 +265,19 @@ export async function activate(ctx) {
     getActive: () => workspace.activePath,
     listTabs: () => workspace.tabs,
     /**
+     * Открыть вкладку с произвольным содержимым (превью, картинка).
+     *
+     * Вкладка живёт в общей ленте: рядом с кодом, с той же кнопкой закрытия.
+     * `id` — ключ вкладки, `render` создаёт DOM.
+     *
+     * @param {string} id
+     * @param {string} name
+     * @param {{ render: () => HTMLElement; onDispose?: () => void; tooltip?: string }} spec
+     */
+    openView: (id, name, spec) => workspace.openView(id, name, spec),
+    /** @param {string} id */
+    isViewOpen: (id) => workspace.isViewOpen(id),
+    /**
      * @param {string} path
      * @param {number} line
      */

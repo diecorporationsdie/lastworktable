@@ -1,105 +1,33 @@
 /*
- * Превью Markdown.
+ * Превью Markdown во вкладке редактора.
  *
- * Окно широкое: документ с таблицами и кодом в узкую карточку не влезает.
- * Слева — оглавление, справа — текст; на узком экране оглавление убирается.
+ * Вкладка занимает весь регион `main`, поэтому превью — это документ, а не
+ * карточка: широкое поле с ограничением меры строки, оглавление сбоку.
  *
  * Всё оформление привязано к переменным темы (`--ide-*`), чтобы превью не
  * оставалось тёмным на светлой теме.
  */
 
-.md-preview__backdrop {
-  padding: 24px;
-}
-
 .md-preview {
   display: flex;
-  flex-direction: column;
-  width: min(980px, 94vw);
-  height: min(86vh, 860px);
-  max-height: 86vh;
-  padding: 0;
-  overflow: hidden;
-}
-
-.md-preview__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--ide-border);
-  flex-shrink: 0;
-}
-
-.md-preview__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.md-preview__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.md-preview__btn {
-  padding: 4px 10px;
-  border: 1px solid var(--ide-border);
-  border-radius: var(--ide-radius, 4px);
-  background: transparent;
-  color: var(--ide-fg);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
-}
-
-.md-preview__btn:hover {
-  background: var(--ide-accent);
-  border-color: var(--ide-accent);
-  color: #fff;
-}
-
-.md-preview__btn--ghost {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-color: transparent;
-  color: var(--ide-fg-muted);
-  font-size: 18px;
-  line-height: 1;
-}
-
-.md-preview__btn--ghost:hover {
-  background: rgba(128, 128, 128, 0.18);
-  color: var(--ide-fg);
-}
-
-.md-preview__layout {
-  display: flex;
-  flex: 1;
+  align-items: flex-start;
+  height: 100%;
   min-height: 0;
+  background: var(--ide-bg);
 }
 
 /* --- Оглавление --- */
 
 .md-preview__toc {
+  position: sticky;
+  top: 0;
   width: 220px;
   flex-shrink: 0;
-  padding: 10px 6px 10px 8px;
+  align-self: stretch;
+  padding: 16px 6px 16px 10px;
   border-right: 1px solid var(--ide-border);
   overflow-y: auto;
   scrollbar-width: thin;
-}
-
-.md-preview__toc[hidden] {
-  display: none;
 }
 
 .md-preview__toc-title {
@@ -138,21 +66,19 @@
 .md-preview__body {
   flex: 1;
   min-width: 0;
-  padding: 20px 28px 40px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  padding: 24px 36px 80px;
   color: var(--ide-fg);
   font-family: var(--ide-font);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 /*
- * Ширина строки: 900px текста подряд читать невозможно. Ограничение
+ * Ширина строки: текст на всю ширину окна читать невозможно. Ограничение
  * по `ch` держит меру независимо от размера окна.
  */
 .md-preview__body > * {
-  max-width: 78ch;
+  max-width: 80ch;
 }
 
 .md-preview__body h1,
@@ -172,13 +98,13 @@
   margin-top: 0;
   padding-bottom: 0.3em;
   border-bottom: 1px solid var(--ide-border);
-  font-size: 24px;
+  font-size: 26px;
 }
 
 .md-preview__body h2 {
   padding-bottom: 0.25em;
   border-bottom: 1px solid var(--ide-border);
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .md-preview__body h3 {
@@ -196,7 +122,7 @@
 }
 
 .md-preview__body p {
-  margin: 0.7em 0;
+  margin: 0.75em 0;
 }
 
 .md-preview__body a {
@@ -303,26 +229,13 @@
   border-radius: var(--ide-radius, 4px);
 }
 
-/* --- Служебные сообщения --- */
-
-.md-preview__note,
-.md-preview__error {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ide-fg-muted);
-}
-
-.md-preview__error {
-  color: #f48771;
-}
-
 /* Узкое окно: оглавление отнимает место у текста, поэтому убираем его. */
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .md-preview__toc {
     display: none;
   }
 
   .md-preview__body {
-    padding: 16px;
+    padding: 16px 20px 60px;
   }
 }

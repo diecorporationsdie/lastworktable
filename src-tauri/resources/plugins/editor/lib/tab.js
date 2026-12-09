@@ -5,6 +5,60 @@
  * пересоздаётся, и текст должен пережить это.
  */
 
+/**
+ * Построить DOM заголовка вкладки.
+ *
+ * Вынесено из класса, потому что вкладок два вида — с текстом (`EditorTab`)
+ * и с произвольным содержимым (`ViewTab`), — а заголовок у них обязан быть
+ * одинаковым: разъехавшиеся кнопки закрытия и отступы выглядят как баг.
+ *
+ * @param {string} id путь или синтетический id
+ * @param {string} name
+ * @param {{ onSelect: (id: string) => void; onClose: (id: string) => void }} handlers
+ * @param {{ tooltip?: string; closeTitle?: string }} [options]
+ * @returns {HTMLElement}
+ */
+export function buildTabElement(id, name, handlers, options = {}) {
+  const el = document.createElement('div');
+  el.className = 'editor-tab';
+  el.title = options.tooltip ?? id;
+  el.dataset.path = id;
+  el.setAttribute('role', 'tab');
+  el.tabIndex = 0;
+
+  const label = document.createElement('span');
+  label.className = 'editor-tab-label';
+  label.textContent = name;
+
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'editor-tab-close';
+  close.textContent = '×';
+  close.title = options.closeTitle ?? 'Закрыть (Ctrl+W)';
+  close.setAttribute('aria-label', `Закрыть ${name}`);
+  close.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onClose(id);
+  });
+
+  el.append(label, close);
+  el.addEventListener('click', () => handlers.onSelect(id));
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handlers.onSelect(id);
+    }
+  });
+  // Средняя кнопка мыши закрывает вкладку — привычное поведение браузера.
+  el.addEventListener('auxclick', (e) => {
+    if (e.button === 1) {
+      e.preventDefault();
+      handlers.onClose(id);
+    }
+  });
+  return el;
+}
+
 export class EditorTab {
   /** @type {string} */
   #path;
@@ -34,7 +88,10 @@ export class EditorTab {
     this.#content = content;
     this.#onSelect = handlers.onSelect;
     this.#onClose = handlers.onClose;
-    this.#element = this.#build();
+    this.#element = buildTabElement(path, name, {
+      onSelect: (id) => this.#onSelect(id),
+      onClose: (id) => this.#onClose(id),
+    });
   }
 
   get path() {
@@ -54,6 +111,11 @@ export class EditorTab {
   }
   get mtime() {
     return this.#mtime;
+  }
+
+  /** Признак для рабочего пространства: это текстовый файл. */
+  get isView() {
+    return false;
   }
 
   /** @param {string} content */
@@ -93,44 +155,7 @@ export class EditorTab {
     if (label) label.textContent = name;
   }
 
-  #build() {
-    const el = document.createElement('div');
-    el.className = 'editor-tab';
-    el.title = this.#path;
-    el.dataset.path = this.#path;
-    el.setAttribute('role', 'tab');
-    el.tabIndex = 0;
-
-    const label = document.createElement('span');
-    label.className = 'editor-tab-label';
-    label.textContent = this.#name;
-
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'editor-tab-close';
-    close.textContent = '×';
-    close.title = 'Закрыть (Ctrl+W)';
-    close.setAttribute('aria-label', `Закрыть ${this.#name}`);
-    close.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.#onClose(this.#path);
-    });
-
-    el.append(label, close);
-    el.addEventListener('click', () => this.#onSelect(this.#path));
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.#onSelect(this.#path);
-      }
-    });
-    // Средняя кнопка мыши закрывает вкладку — привычное поведение браузера.
-    el.addEventListener('auxclick', (e) => {
-      if (e.button === 1) {
-        e.preventDefault();
-        this.#onClose(this.#path);
-      }
-    });
-    return el;
+  dispose() {
+    this.#element.remove();
   }
 }

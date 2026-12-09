@@ -469,6 +469,19 @@ class ExplorerTree {
    * }>}
    */
   #menuItems = [];
+  /**
+   * Обработчики открытия файла от других плагинов.
+   *
+   * Плагин говорит «этот файл я открою сам» и возвращает `true` — тогда
+   * событие `explorer:fileOpen` не эмитится и редактор не пытается читать
+   * бинарь как текст. Так картинки открываются просмотрщиком, а не ошибкой.
+   *
+   * @type {Array<{
+   *   handle: (info: { path: string; name: string; isDir: boolean }) => boolean;
+   *   owner: string;
+   * }>}
+   */
+  #openHandlers = [];
 
   /**
    * @param {PluginContext} ctx
@@ -523,6 +536,32 @@ class ExplorerTree {
       dispose: () => {
         const i = this.#menuItems.indexOf(entry);
         if (i >= 0) this.#menuItems.splice(i, 1);
+      },
+    };
+  }
+
+  /**
+   * Перехватить открытие файла.
+   *
+   * Обработчик получает `{ path, name, isDir }` и возвращает `true`, если
+   * открыл файл сам. Тогда `explorer:fileOpen` не эмитится, и редактор не
+   * пытается прочитать бинарь как текст.
+   *
+   * Возвращает `Disposable`: при выгрузке плагина перехват снимается.
+   *
+   * @param {(info: { path: string; name: string; isDir: boolean }) => boolean} handle
+   * @param {string} owner id плагина-владельца
+   */
+  addOpenHandler(handle, owner) {
+    if (typeof handle !== 'function') return { dispose() {} };
+    const entry = { handle, owner };
+    // Новый обработчик идёт первым: плагин, который только что активировался,
+    // должен перехватывать раньше общего «открыть в редакторе».
+    this.#openHandlers.unshift(entry);
+    return {
+      dispose: () => {
+        const i = this.#openHandlers.indexOf(entry);
+        if (i >= 0) this.#openHandlers.splice(i, 1);
       },
     };
   }
@@ -643,11 +682,27 @@ class ExplorerTree {
   }
 
   /**
-   * Открыть файл в редакторе через событие.
+   * Открыть файл: сначала спрашиваем обработчики плагинов, потом редактор.
+   *
+   * Плагин может перехватить открытие (картинка, PDF, что угодно) и вернуть
+   * `true` — тогда событие `explorer:fileOpen` не эмитится. Иначе редактор
+   * получил бы бинарный файл и показал «не текстовый».
+   *
+   * Если обработчик упал — открываем как обычно: сломанный плагин не должен
+   * мешать работать с файлами.
+   *
    * @param {string} path
    */
   openFile(path) {
-    this.#ctx.events.emit('explorer:fileOpen', { path, name: baseName(path) });
+    const info = { path, name: baseName(path), isDir: false };
+    for (const handler of this.#openHandlers) {
+      try {
+        if (handler.handle(info) === true) return;
+      } catch (error) {
+        this.#ctx.log.warn(`обработчик открытия «${handler.owner}» упал`, error);
+      }
+    }
+    this.#ctx.events.emit('explorer:fileOpen', { path, name: info.name });
   }
 
   /** @param {ExplorerNode} node */
@@ -1366,6 +1421,14 @@ export async function activate(ctx) {
      */
     addMenuItem(spec) {
       return tree.addMenuItem(spec, ctx.manifest.id);
+    },
+    /**
+     * Перехватить открытие файла (картинки, PDF, что угодно).
+     *
+     * @param {(info: { path: string; name: string; isDir: boolean }) => boolean} handle
+     */
+    addOpenHandler(handle) {
+      return tree.addOpenHandler(handle, ctx.manifest.id);
     },
     /** Корень открытого проекта или `null`. */
     rootPath: () => tree.rootPath,
