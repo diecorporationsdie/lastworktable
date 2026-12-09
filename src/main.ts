@@ -262,7 +262,13 @@ async function bootstrap(root: HTMLElement): Promise<void> {
     splash.setPlugins(manifests.map((m) => ({ id: m.id, name: m.name })));
 
     const total = manifests.length;
-    let completed = 0;
+    // Считаем именно уникальные плагины, а не события: при повторном проходе
+    // по упавшим плагин присылает `error`, а затем `ok`, и простой счётчик
+    // переполнил бы прогресс («18/17»).
+    const completed = new Set<string>();
+    const report = (): void => {
+      splash.setStatus(`Загрузка плагинов (${completed.size}/${total})…`);
+    };
     splash.setStatus(total === 0 ? 'Плагины не найдены' : `Загрузка плагинов (0/${total})…`);
 
     await host.activateAll((event) => {
@@ -274,20 +280,20 @@ async function bootstrap(root: HTMLElement): Promise<void> {
           break;
         case 'ok':
           splash.setChip(event.manifest.id, 'ok');
-          completed++;
-          splash.setStatus(`Загрузка плагинов (${completed}/${total})…`);
+          completed.add(event.manifest.id);
+          report();
           break;
         case 'error':
           splash.setChip(event.manifest.id, 'error');
-          completed++;
-          splash.setStatus(`Загрузка плагинов (${completed}/${total})…`);
+          completed.add(event.manifest.id);
+          report();
           // Причина важнее факта: без неё «не активирован» не отлаживается.
           log.error(`плагин ${name} не активирован: ${describeError(event.error)}`);
           break;
         case 'skipped':
           splash.setChip(event.manifest.id, 'skipped');
-          completed++;
-          splash.setStatus(`Загрузка плагинов (${completed}/${total})…`);
+          completed.add(event.manifest.id);
+          report();
           break;
       }
     });

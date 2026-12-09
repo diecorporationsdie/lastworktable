@@ -80,21 +80,49 @@ export class EditorWorkspace {
     this.#showEmpty();
   }
 
-  /** Подключить `syntax.api`, когда он появится (порядок активации не важен). */
+  /**
+   * Подключить `syntax.api`, когда он появится.
+   *
+   * Ждать нельзя блокирующе. Активация плагинов идёт последовательно, и
+   * `editor` в этом порядке стоит задолго до `syntax`. Ожидание внутри
+   * `activate()` держало весь цикл запуска: редактор «ждал» подсветку,
+   * которая не могла появиться, пока он не отпустит очередь — до истечения
+   * таймаута. Отсюда и долгий запуск, и подсветка, включавшаяся только
+   * после перезапуска.
+   *
+   * Быстрый путь: если `syntax.api` уже есть — подключаем сразу, ожидание
+   * стоит одного микрозадания. Иначе подписка на появление в фоне.
+   */
   async attachSyntax() {
-    const handle = await this.#ctx.capabilities.waitFor('syntax.api', { timeoutMs: 10000 });
-    if (!handle) {
-      this.#ctx.log.warn('syntax.api не найден: подсветка отключена');
-      return;
-    }
-    this.#syntax = handle.api;
-    this.#ctx.log.info(`подсветка подключена (${handle.pluginId}@${handle.version})`);
+    const apply = (/** @type {any} */ handle) => {
+      this.#syntax = handle.api;
+      this.#ctx.log.info(`подсветка подключена (${handle.pluginId}@${handle.version})`);
+      this.#reopenSyntaxDocuments();
+    };
 
     // Языки могли зарегистрироваться позже, чем открылись вкладки.
     this.#ctx.subscriptions.add(
       this.#ctx.events.on('syntax:changed', () => this.#reopenSyntaxDocuments()),
     );
-    this.#reopenSyntaxDocuments();
+
+    const existing = await this.#ctx.capabilities.find('syntax.api');
+    if (existing) {
+      apply(existing);
+      return;
+    }
+
+    // Ждём появления без ограничения по времени: подсветка не обязательна
+    // для работы редактора, поэтому ждать можно сколько угодно и в фоне.
+    // Ошибка подключения не должна всплывать необработанным отказом — она
+    // остаётся в логе, а редактор продолжает работать без подсветки.
+    void this.#ctx.capabilities
+      .waitFor('syntax.api', { timeoutMs: 0 })
+      .then((handle) => {
+        if (handle) apply(handle);
+      })
+      .catch((error) => {
+        this.#ctx.log.warn('не удалось подключить подсветку', error);
+      });
   }
 
   /**

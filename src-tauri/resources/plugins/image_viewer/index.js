@@ -47,6 +47,7 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'ico', 'a
 const MAX_BYTES = 32 * 1024 * 1024;
 
 /** MIME по расширению: без него браузер не отрисует `data:`-URL. */
+/** @type {Record<string, string>} */
 const MIME = {
   png: 'image/png',
   jpg: 'image/jpeg',

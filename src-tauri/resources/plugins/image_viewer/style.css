@@ -1,0 +1,118 @@
+/*
+ * Просмотрщик картинок во вкладке редактора.
+ *
+ * Вкладка занимает весь регион `main`, поэтому картинка — это сцена, а не
+ * карточка: она вписывается в окно, а панель сверху показывает размер и
+ * управляет масштабом.
+ *
+ * Цвета — только из переменных темы (`--ide-*`).
+ */
+
+.img-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--ide-bg);
+}
+
+/* --- Панель --- */
+
+.img-view__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-sidebar-bg);
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+}
+
+.img-view__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Размеры в пикселях: появляются после загрузки, до неё пусто. */
+.img-view__dims {
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.img-view__controls {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.img-view__btn {
+  min-width: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.img-view__btn:hover {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+/* --- Сцена --- */
+
+/*
+ * Клетчатый фон: так видно прозрачность PNG и границы картинки, которая
+ * совпадает по цвету с фоном IDE.
+ */
+.img-view__stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background-color: var(--ide-bg);
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.08) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  scrollbar-width: thin;
+}
+
+.img-view__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  /* Без сглаживания при увеличении: пиксель-арт и скриншоты должны
+     оставаться чёткими. */
+  image-rendering: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.img-view__error {
+  max-width: 60ch;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid rgba(244, 135, 113, 0.4);
+  border-radius: var(--ide-radius, 4px);
+  background: rgba(244, 135, 113, 0.08);
+  color: #f48771;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}

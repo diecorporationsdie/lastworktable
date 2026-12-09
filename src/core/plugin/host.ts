@@ -58,6 +58,30 @@ export class PluginHost extends DisposableBase {
   /** Кэш манифестов: `list()` источника может быть дорогим (скан диска). */
   private manifests: PluginManifest[] | null = null;
 
+  /**
+   * Очередь операций с жизненным циклом плагинов.
+   *
+   * Активация, выгрузка и перезагрузка меняют одни и те же коллекции
+   * (`active`, `registry`, capabilities), поэтому идти параллельно они не
+   * могут. Без сериализации получалась гонка: пока `activateAll` поднимал
+   * плагины, пришедшее событие `plugins:changed` запускало `reloadMany`,
+   * и `activate()` падал с «already active» — на сплэше это выглядело как
+   * крестики у плагинов, которые на самом деле работали.
+   */
+  private lifecycle: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Выполнить операцию эксклюзивно, после всех предыдущих.
+   *
+   * Очередь не «залипает» на ошибке: храним проглоченную копию, иначе одна
+   * неудачная перезагрузка заблокировала бы все следующие.
+   */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.lifecycle.then(task, task);
+    this.lifecycle = run.catch(() => undefined);
+    return run;
+  }
+
   async listAvailable(): Promise<PluginManifest[]> {
     if (!this.manifests) this.manifests = await this.deps.source.list();
     return this.manifests;
@@ -70,7 +94,14 @@ export class PluginHost extends DisposableBase {
   }
 
   async activate(id: string): Promise<PluginManifest> {
-    if (this.active.has(id)) throw new PluginError(id, 'already active');
+    // Идемпотентность: повторная активация уже активного плагина — не ошибка.
+    //
+    // Раньше здесь бросался `already active`, и гонка между `activateAll` и
+    // перезагрузкой превращала её в крестик на сплэше при живом плагине.
+    // «Уже работает» и «не смог запустить» — разные вещи, и вторая не должна
+    // маскироваться под первую.
+    const existing = this.active.get(id);
+    if (existing) return existing.manifest;
 
     let manifest = (await this.listAvailable()).find((m) => m.id === id);
     if (!manifest) {
@@ -125,7 +156,20 @@ export class PluginHost extends DisposableBase {
     return entry.manifest;
   }
 
+  /**
+   * Выгрузить плагин.
+   *
+   * Публичный вход идёт через очередь; внутренняя работа — в
+   * `deactivateNow`, потому что её же вызывает `cascadeDependents` изнутри
+   * уже занятой очереди. Вызов `deactivate` оттуда означал бы ожидание
+   * задачи, которая ждёт саму себя, — взаимоблокировку.
+   */
   async deactivate(id: string): Promise<void> {
+    return this.enqueue(() => this.deactivateNow(id));
+  }
+
+  /** Выгрузка без постановки в очередь. Только для внутренних вызовов. */
+  private async deactivateNow(id: string): Promise<void> {
     if (!this.active.has(id)) return;
     // Capabilities нужно зафиксировать ДО выгрузки: `doDeactivate` удаляет
     // запись из `active`, и после этого список уже не получить. Раньше каскад
@@ -149,6 +193,11 @@ export class PluginHost extends DisposableBase {
    * IDE и пользователь видел бы только исчезнувшую панель.
    */
   async reload(id: string): Promise<void> {
+    return this.enqueue(() => this.reloadNow(id));
+  }
+
+  /** Перезагрузка без постановки в очередь. Только для внутренних вызовов. */
+  private async reloadNow(id: string): Promise<void> {
     const wasActive = this.active.has(id);
     if (wasActive) {
       await this.doDeactivate(id);
@@ -165,36 +214,40 @@ export class PluginHost extends DisposableBase {
 
   /** Перезагрузить несколько плагинов, сохранив порядок зависимостей. */
   async reloadMany(ids: readonly string[]): Promise<void> {
-    this.invalidate();
-    const manifests = await this.listAvailable();
-    const { ordered } = this.orderByDependencies(manifests);
-    const wanted = new Set(ids);
-    // Отключённые плагины в `listAvailable` не попадают, поэтому их нет в
-    // `ordered` — но их надо именно выгрузить, а не «поднять после правки».
-    const available = new Set(manifests.map((m) => m.id));
+    // Через очередь: перезагрузка меняет те же коллекции, что и активация,
+    // и не должна идти с ней параллельно.
+    return this.enqueue(async () => {
+      this.invalidate();
+      const manifests = await this.listAvailable();
+      const { ordered } = this.orderByDependencies(manifests);
+      const wanted = new Set(ids);
+      // Отключённые плагины в `listAvailable` не попадают, поэтому их нет в
+      // `ordered` — но их надо именно выгрузить, а не «поднять после правки».
+      const available = new Set(manifests.map((m) => m.id));
 
-    for (const id of wanted) {
-      if (available.has(id)) continue;
-      // Плагин отключили (или удалили): снимаем его с работы. Иначе панель
-      // оставалась бы на экране, а кнопка включения «терялась» — именно так
-      // выглядел баг с исчезающим тумблером.
-      if (this.active.has(id)) {
-        await this.deactivate(id);
-        continue;
+      for (const id of wanted) {
+        if (available.has(id)) continue;
+        // Плагин отключили (или удалили): снимаем его с работы. Иначе панель
+        // оставалась бы на экране, а кнопка включения «терялась» — именно так
+        // выглядел баг с исчезающим тумблером.
+        if (this.active.has(id)) {
+          await this.deactivateNow(id);
+          continue;
+        }
+        // Плагин удалён целиком: его могло не быть в `ordered` и не быть активным.
+        if (this.failures.delete(id)) continue;
       }
-      // Плагин удалён целиком: его могло не быть в `ordered` и не быть активным.
-      if (this.failures.delete(id)) continue;
-    }
 
-    // Порядок зависимостей сохраняем, но перезагружаем только изменившиеся.
-    for (const manifest of ordered) {
-      if (!wanted.has(manifest.id)) continue;
-      try {
-        await this.reload(manifest.id);
-      } catch (e) {
-        console.error(`[plugin:${manifest.id}] reload failed`, e);
+      // Порядок зависимостей сохраняем, но перезагружаем только изменившиеся.
+      for (const manifest of ordered) {
+        if (!wanted.has(manifest.id)) continue;
+        try {
+          await this.reloadNow(manifest.id);
+        } catch (e) {
+          console.error(`[plugin:${manifest.id}] reload failed`, e);
+        }
       }
-    }
+    });
   }
 
   isActive(id: string): boolean {
@@ -216,27 +269,54 @@ export class PluginHost extends DisposableBase {
   }
 
   async activateAll(onProgress?: ActivationProgress): Promise<void> {
-    this.invalidate();
-    const manifests = await this.listAvailable();
-    const { ordered, missing } = this.orderByDependencies(manifests);
+    return this.enqueue(async () => {
+      this.invalidate();
+      const manifests = await this.listAvailable();
+      const { ordered, missing } = this.orderByDependencies(manifests);
 
-    for (const [id, reasons] of missing) {
-      const manifest = manifests.find((m) => m.id === id);
-      this.failures.set(id, `пропущен: ${reasons.join('; ')}`);
-      if (manifest) onProgress?.({ type: 'skipped', manifest, reasons });
-      console.warn(`[plugin:${id}] skipped activation: ${reasons.join('; ')}`);
-    }
-
-    for (const m of ordered) {
-      onProgress?.({ type: 'start', manifest: m });
-      try {
-        await this.activate(m.id);
-        onProgress?.({ type: 'ok', manifest: m });
-      } catch (e) {
-        onProgress?.({ type: 'error', manifest: m, error: e });
-        console.error(`[plugin:${m.id}] activation failed`, e);
+      for (const [id, reasons] of missing) {
+        const manifest = manifests.find((m) => m.id === id);
+        this.failures.set(id, `пропущен: ${reasons.join('; ')}`);
+        if (manifest) onProgress?.({ type: 'skipped', manifest, reasons });
+        console.warn(`[plugin:${id}] skipped activation: ${reasons.join('; ')}`);
       }
-    }
+
+      /** @type {PluginManifest[]} */
+      const failed: PluginManifest[] = [];
+
+      for (const m of ordered) {
+        onProgress?.({ type: 'start', manifest: m });
+        try {
+          await this.activate(m.id);
+          onProgress?.({ type: 'ok', manifest: m });
+        } catch (e) {
+          onProgress?.({ type: 'error', manifest: m, error: e });
+          console.error(`[plugin:${m.id}] activation failed`, e);
+          failed.push(m);
+        }
+      }
+
+      // Второй проход по упавшим.
+      //
+      // Причина провала на первом проходе часто временная: плагин ждал
+      // capability, который публикует сосед, активировавшийся позже. К этому
+      // моменту все остальные уже поднялись, и повтор проходит. Без второго
+      // прохода плагин оставался «крестиком» до перезапуска IDE, хотя
+      // технически был готов работать.
+      for (const m of failed) {
+        if (this.active.has(m.id)) continue;
+        try {
+          await this.activate(m.id);
+          this.failures.delete(m.id);
+          onProgress?.({ type: 'ok', manifest: m });
+          this.deps.contextDeps.log
+            .scoped('plugins')
+            .info(`«${m.id}» активирован со второй попытки`);
+        } catch {
+          // Вторая неудача — окончательная: причина уже записана выше.
+        }
+      }
+    });
   }
 
   async shutdown(): Promise<void> {
@@ -367,7 +447,9 @@ export class PluginHost extends DisposableBase {
     for (const id of affected) {
       console.warn(`[plugin:${id}] deactivating: lost required capability from ${removedId}`);
       this.failures.set(id, `зависимость от ${removedId} потеряна`);
-      await this.deactivate(id);
+      // `deactivateNow`, а не `deactivate`: мы уже внутри очереди, и
+      // постановка новой задачи означала бы ожидание самих себя.
+      await this.deactivateNow(id);
     }
   }
 

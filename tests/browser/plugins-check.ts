@@ -690,13 +690,32 @@ async function run(): Promise<void> {
         menuItems.push(spec);
         return { dispose() {} };
       },
+      addOpenHandler() {
+        return { dispose() {} };
+      },
       rootPath: () => 'C:\\proj',
     };
 
-    // Проводник публикуется ДО активации: плагин ждёт `explorer.api` через
-    // `waitFor`, а заглушка `waitFor` не ждёт появления провайдера.
+    // Превью открывается вкладкой через `editor.api.openView`. Заглушка
+    // повторяет контракт и монтирует содержимое в документ — так проверки
+    // ниже видят настоящий DOM, а не только факт вызова.
+    const views: Array<{ id: string; name: string; spec: { render: () => HTMLElement } }> = [];
+    const editorApi = {
+      openView(id: string, name: string, spec: { render: () => HTMLElement }) {
+        views.push({ id, name, spec });
+        const host = document.createElement('div');
+        host.className = 'editor-view';
+        document.body.appendChild(host);
+        host.appendChild(spec.render());
+      },
+      isViewOpen: (id: string) => views.some((v) => v.id === id),
+    };
+
+    // Провайдеры публикуются ДО активации: плагин ждёт их через `waitFor`,
+    // а заглушка `waitFor` не ждёт появления провайдера.
     const capabilities = makeCapabilities();
     await capabilities.provide('explorer.api', explorerApi);
+    await capabilities.provide('editor.api', editorApi);
 
     const ctx = await loadPlugin(
       'read_readme',
@@ -730,8 +749,10 @@ async function run(): Promise<void> {
 
     await ctx.commands.execute('markdown.preview', { path: 'C:\\p\\README.md' });
 
+    // Превью живёт вкладкой редактора, а не модалкой: `.md-preview` должен
+    // оказаться в хосте вкладок, иначе он никуда не примонтирован.
     const card = document.querySelector<HTMLElement>('.md-preview');
-    record('превью: окно создано', Boolean(card));
+    record('превью: вкладка создана', Boolean(card));
     record('превью: заголовок отрисован', Boolean(card?.querySelector('h1')));
     record('превью: таблица отрисована', Boolean(card?.querySelector('table')));
     record(
@@ -740,15 +761,22 @@ async function run(): Promise<void> {
       card?.querySelectorAll('.md-preview__toc-link').length.toString() ?? '0',
     );
 
-    // Текст из файла не должен исполняться: проверяем на живом окне.
+    // Модалки быть не должно: превью открывается в ленте вкладок.
+    //
+    // Проверяем именно вложенность в модалку, а не отсутствие
+    // `.ide-modal-backdrop` в документе: модалка менеджера плагинов с
+    // предыдущих проверок всё ещё висит в DOM, и глобальная проверка ловила
+    // бы её, а не превью.
+    record('превью: не в модалке', card?.closest('.ide-modal-backdrop') === null);
+
     const rect = card?.getBoundingClientRect();
     record(
-      'превью: окно видно',
+      'превью: видно',
       Boolean(rect && rect.width > 0 && rect.height > 0),
       rect ? `${Math.round(rect.width)}×${Math.round(rect.height)}` : 'нулевой размер',
     );
   } catch (error) {
-    record('превью: окно создано', false, String(error));
+    record('превью: вкладка создана', false, String(error));
   }
 
   // --- Снег --------------------------------------------------------------

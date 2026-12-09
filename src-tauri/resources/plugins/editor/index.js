@@ -306,7 +306,13 @@ export async function activate(ctx) {
     throw new Error(`не удалось опубликовать editor.api: ${status.message ?? status.code}`);
   }
 
-  await workspace.attachSyntax();
+  // Подсветка подключается фоном: `attachSyntax` не блокирует активацию.
+  // Блокирующее ожидание здесь держало весь запуск IDE — `editor` стоит в
+  // порядке активации раньше `syntax` и ждал его до истечения таймаута.
+  // Ошибку не пробрасываем: без подсветки редактор работает.
+  void workspace.attachSyntax().catch((error) => {
+    ctx.log.warn('подсветка не подключена', error);
+  });
   await workspace.restore();
 
   ctx.log.info('редактор готов');

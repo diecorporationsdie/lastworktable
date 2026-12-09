@@ -1,6 +1,7 @@
 import { DisposableBase, toDisposable } from './disposable';
 import type { Disposable } from './disposable';
 import type { CommandRegistry } from './command-registry';
+import { eventKeys, normalize } from './keybinding-keys';
 
 /**
  * Горячие клавиши.
@@ -10,6 +11,10 @@ import type { CommandRegistry } from './command-registry';
  * Здесь одна точка перехвата, явный приоритет и видимые конфликты.
  *
  * Формат: `Ctrl+Shift+P`, `F5`, `Mod+K` (`Mod` = Ctrl на Windows/Linux, Cmd на macOS).
+ *
+ * Разбор сочетаний вынесен в `keybinding-keys.ts` — он без зависимостей и
+ * поэтому проверяется в Node. Именно там исправлена независимость от
+ * раскладки: `Ctrl+S` в русской раскладке даёт `event.key === 'ы'`.
  */
 
 export interface KeybindingOptions {
@@ -27,26 +32,6 @@ interface Binding {
   readonly description?: string;
 }
 
-function normalize(keys: string): string {
-  return keys
-    .split('+')
-    .map((p) => p.trim().toLowerCase())
-    .filter(Boolean)
-    .map((p) => (p === 'cmd' || p === 'command' || p === 'win' ? 'meta' : p))
-    .join('+');
-}
-
-function eventKeys(event: KeyboardEvent): string {
-  const parts: string[] = [];
-  if (event.ctrlKey) parts.push('ctrl');
-  if (event.shiftKey) parts.push('shift');
-  if (event.altKey) parts.push('alt');
-  if (event.metaKey) parts.push('meta');
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase();
-  parts.push(key === ' ' ? 'space' : key);
-  return parts.join('+');
-}
-
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -61,12 +46,28 @@ function isEditable(target: EventTarget | null): boolean {
 export class KeybindingService extends DisposableBase {
   private readonly bindings: Binding[] = [];
   private readonly conflicts: string[] = [];
+  /**
+   * Индекс по сочетанию.
+   *
+   * `handle` вызывается на каждое нажатие клавиши в окне, а `list()` — при
+   * открытии палитры. Линейный `find` по всем привязкам на каждое нажатие
+   * бессмысленен, когда достаточно одного обращения к `Map`.
+   */
+  private readonly index = new Map<string, Binding>();
 
-  constructor(
-    private readonly commands: CommandRegistry,
-    private readonly isMac: boolean,
-  ) {
+  /**
+   * Записано без parameter properties (`constructor(private readonly x)`):
+   * модуль импортируется в тестах Node, который снимает типы «стиранием» и
+   * такой синтаксис не поддерживает. То же ограничение действует для
+   * `module-graph.ts`.
+   */
+  private readonly commands: CommandRegistry;
+  private readonly isMac: boolean;
+
+  constructor(commands: CommandRegistry, isMac: boolean) {
     super();
+    this.commands = commands;
+    this.isMac = isMac;
   }
 
   /** Подпись для меню: `ctrl+shift+p` → `Ctrl+Shift+P` (на macOS — `Cmd`). */
@@ -93,7 +94,7 @@ export class KeybindingService extends DisposableBase {
    */
   register(keys: string, command: string, owner: string, options: KeybindingOptions = {}): Disposable {
     const normalized = normalize(keys);
-    const conflict = this.bindings.find((b) => b.keys === normalized);
+    const conflict = this.index.get(normalized);
     if (conflict) {
       this.conflicts.push(
         `${keys}: "${command}" (${owner}) перекрывает "${conflict.command}" (${conflict.owner})`,
@@ -101,7 +102,8 @@ export class KeybindingService extends DisposableBase {
       if (conflict.priority >= (options.priority ?? 0)) {
         return toDisposable(() => {});
       }
-      this.bindings.splice(this.bindings.indexOf(conflict), 1);
+      const i = this.bindings.indexOf(conflict);
+      if (i >= 0) this.bindings.splice(i, 1);
     }
 
     const binding: Binding = {
@@ -112,9 +114,13 @@ export class KeybindingService extends DisposableBase {
       description: options.description,
     };
     this.bindings.push(binding);
+    this.index.set(normalized, binding);
     return toDisposable(() => {
       const i = this.bindings.indexOf(binding);
       if (i >= 0) this.bindings.splice(i, 1);
+      // Индекс чистим только если там всё ещё эта привязка: её могла
+      // заменить другая с тем же сочетанием.
+      if (this.index.get(normalized) === binding) this.index.delete(normalized);
     });
   }
 
@@ -122,7 +128,7 @@ export class KeybindingService extends DisposableBase {
   handle(event: KeyboardEvent): boolean {
     if (event.defaultPrevented || event.isComposing) return false;
     const keys = eventKeys(event);
-    const binding = this.bindings.find((b) => b.keys === keys);
+    const binding = this.index.get(keys);
     if (!binding) return false;
 
     const hasModifier = event.ctrlKey || event.altKey || event.metaKey;
@@ -137,7 +143,7 @@ export class KeybindingService extends DisposableBase {
 
   isTaken(keys: string): boolean {
     const normalized = normalize(keys);
-    return this.bindings.some((b) => b.keys === normalized);
+    return this.index.has(normalized);
   }
 
   list(): { readonly keys: string; readonly command: string; readonly owner: string; readonly description?: string }[] {
@@ -154,6 +160,7 @@ export class KeybindingService extends DisposableBase {
   dispose(): void {
     this.bindings.length = 0;
     this.conflicts.length = 0;
+    this.index.clear();
     super.dispose();
   }
 }

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-browser-test/
+dist-browser-test/
 readme/commit_description.txt
 src-tauri/target/
 src-tauri/gen/
