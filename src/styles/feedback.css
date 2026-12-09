@@ -1,0 +1,217 @@
+/*
+ * Уведомления и модальные диалоги ядра.
+ *
+ * Почему в ядре: каждый плагин писал свой `Modal` (menubar, explorer), и они
+ * расходились по стилю, z-index и обработке Esc. Один слой — одно поведение.
+ *
+ * Слой лежит в регионе `overlay`, который не перехватывает клики по пустому
+ * пространству (см. layout.css): кликабельны только сами карточки.
+ */
+
+/* ===== Уведомления ===== */
+
+.ide-toasts {
+  position: absolute;
+  right: 16px;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 300;
+}
+
+.ide-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 420px;
+  padding: 10px 12px;
+  background: var(--ide-sidebar-bg);
+  border: 1px solid var(--ide-border);
+  border-left: 3px solid var(--ide-accent);
+  border-radius: var(--ide-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--ide-fg);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.ide-toast.leaving {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.ide-toast-text {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ide-toast-close {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ide-toast-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ide-fg);
+}
+
+.ide-toast-success {
+  border-left-color: #4ec9b0;
+}
+
+.ide-toast-warn {
+  border-left-color: #dcdcaa;
+}
+
+.ide-toast-error {
+  border-left-color: #f48771;
+}
+
+/* ===== Модальные диалоги ===== */
+
+.ide-modals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 200;
+}
+
+.ide-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ide-overlay-bg);
+  pointer-events: auto;
+  padding: 24px;
+}
+
+.ide-modal-card {
+  min-width: 340px;
+  max-width: 560px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 16px;
+  background: var(--ide-sidebar-bg);
+  border: 1px solid var(--ide-border);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  color: var(--ide-fg);
+}
+
+.ide-modal-head {
+  margin-bottom: 10px;
+}
+
+.ide-modal-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ide-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ide-modal-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ide-fg-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ide-modal-input {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ide-modal-input:focus {
+  border-color: var(--ide-accent);
+}
+
+.ide-modal-error {
+  margin: 0;
+  color: #f48771;
+  font-size: 11px;
+}
+
+.ide-modal-error[hidden] {
+  display: none;
+}
+
+.ide-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ide-modal-btn {
+  padding: 6px 16px;
+  background: transparent;
+  color: var(--ide-fg);
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.ide-modal-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ide-modal-btn:focus-visible {
+  border-color: var(--ide-accent);
+}
+
+.ide-modal-btn.primary {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.ide-modal-btn.primary:hover {
+  filter: brightness(1.1);
+}
+
+.ide-modal-btn.primary.danger {
+  background: #c42b1c;
+  border-color: #c42b1c;
+}

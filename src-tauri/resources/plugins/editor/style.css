@@ -1,0 +1,354 @@
+/* ===== Р’РєР»Р°РґРєРё ===== */
+
+.editor-tabs {
+  display: flex;
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--ide-sidebar-bg);
+  border-bottom: 1px solid var(--ide-border);
+  min-height: 34px;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 14px;
+  font-size: 12px;
+  color: var(--ide-fg-muted);
+  border-right: 1px solid var(--ide-border);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.editor-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ide-fg);
+}
+
+.editor-tab:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ide-accent);
+}
+
+.editor-tab.active {
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  box-shadow: inset 0 2px 0 var(--ide-accent);
+}
+
+.editor-tab-label {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor-tab.dirty .editor-tab-label::after {
+  content: ' в—Џ';
+  color: var(--ide-accent);
+  font-size: 10px;
+}
+
+.editor-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.editor-tab:hover .editor-tab-close,
+.editor-tab.active .editor-tab-close,
+.editor-tab:focus-within .editor-tab-close {
+  opacity: 1;
+}
+
+.editor-tab-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ide-fg);
+}
+
+/* ===== РҐРѕСЃС‚ Рё РїСѓСЃС‚РѕРµ СЃРѕСЃС‚РѕСЏРЅРёРµ ===== */
+
+.editor-host {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  min-height: 0;
+}
+
+.editor-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--ide-fg-muted);
+  font-size: 13px;
+}
+
+/* ===== РЎС‚Р°С‚СѓСЃР±Р°СЂ СЂРµРґР°РєС‚РѕСЂР° ===== */
+
+.editor-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 22px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+  background: var(--ide-sidebar-bg);
+  border-top: 1px solid var(--ide-border);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.editor-status-left,
+.editor-status-right {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== РџРѕР»РѕС‚РЅРѕ СЂРµРґР°РєС‚РѕСЂР° ===== */
+
+.aroma-editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  font-family: var(--ide-font);
+  font-size: var(--ide-font-size);
+  line-height: 1.5;
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  overflow: hidden;
+}
+
+.aroma-gutter {
+  flex: 0 0 auto;
+  width: 52px;
+  padding: 8px 8px 8px 0;
+  text-align: right;
+  color: var(--ide-fg-muted);
+  background: var(--ide-sidebar-bg);
+  border-right: 1px solid var(--ide-border);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  box-sizing: border-box;
+}
+
+.aroma-line-no {
+  height: 1.5em;
+  line-height: 1.5;
+}
+
+.aroma-scroller {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/*
+ * РЎР»РѕРё РѕР±СЏР·Р°РЅС‹ СЃРѕРІРїР°РґР°С‚СЊ РґРѕ РїРёРєСЃРµР»СЏ: Р»СЋР±РѕРµ СЂР°СЃС…РѕР¶РґРµРЅРёРµ РІ С€СЂРёС„С‚Рµ, РїР°РґРґРёРЅРіРµ
+ * РёР»Рё tab-size СЃРґРІРёРіР°РµС‚ РїРѕРґСЃРІРµС‚РєСѓ РѕС‚РЅРѕСЃРёС‚РµР»СЊРЅРѕ С‚РµРєСЃС‚Р°.
+ */
+.aroma-highlight,
+.aroma-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  border: 0;
+  box-sizing: border-box;
+}
+
+.aroma-highlight {
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--ide-fg);
+}
+
+.aroma-line {
+  min-height: 1.5em;
+}
+
+.aroma-line-cut {
+  color: var(--ide-fg-muted);
+  font-style: italic;
+}
+
+.aroma-input {
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ide-fg);
+  resize: none;
+  outline: none;
+  z-index: 1;
+}
+
+.aroma-input::selection {
+  background: rgba(10, 132, 255, 0.35);
+  color: transparent;
+}
+
+/* ===== Слой диагностик ===== */
+
+/*
+ * Диагностики рисуются отдельным слоем между подсветкой и вводом: `textarea`
+ * не умеет подчёркивать произвольные диапазоны, а вставка `<span>` в подсветку
+ * сломала бы её выравнивание с текстом.
+ */
+.aroma-diagnostics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.aroma-diagnostic {
+  position: absolute;
+  height: 0;
+  border-bottom: 2px solid;
+  box-sizing: border-box;
+}
+
+.aroma-diagnostic-error {
+  border-color: #f48771;
+  background: linear-gradient(to top, rgba(244, 135, 113, 0.18), transparent);
+}
+
+.aroma-diagnostic-warning {
+  border-color: #dcdcaa;
+  background: linear-gradient(to top, rgba(220, 220, 170, 0.14), transparent);
+}
+
+.aroma-diagnostic-info {
+  border-color: #4ec9b0;
+}
+
+/* ===== Зеркало измерения ===== */
+
+/*
+ * Скрытый слой, по которому измеряются координаты курсора. Он обязан совпадать
+ * с textarea по шрифту и паддингам — их копирует `TextMeasurer.sync`.
+ */
+.aroma-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: pre;
+  z-index: -1;
+  contain: strict;
+  margin: 0;
+  border: 0;
+}
+
+.aroma-measure-marker {
+  display: inline;
+}
+
+/* ===== Попап автодополнения ===== */
+
+.aroma-completions {
+  position: absolute;
+  z-index: 10;
+  min-width: 220px;
+  max-width: 420px;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ide-sidebar-bg);
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.aroma-completions[hidden] {
+  display: none;
+}
+
+.aroma-completions-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.aroma-completions-empty {
+  padding: 10px 12px;
+  color: var(--ide-fg-muted);
+  font-size: 12px;
+}
+
+.aroma-completions-empty[hidden] {
+  display: none;
+}
+
+.aroma-completion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.aroma-completion:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.aroma-completion.selected {
+  background: rgba(10, 132, 255, 0.28);
+}
+
+.aroma-completion-kind {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  color: var(--ide-accent);
+  font-size: 11px;
+}
+
+.aroma-completion-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ide-fg);
+}
+
+.aroma-completion-detail {
+  flex: 0 0 auto;
+  color: var(--ide-fg-muted);
+  font-size: 11px;
+}

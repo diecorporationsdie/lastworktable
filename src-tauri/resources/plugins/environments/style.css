@@ -1,0 +1,371 @@
+/*
+ * Панель окружений.
+ *
+ * Свёрнутая шапка — одна строка; развёрнутая — список наборов и выбор
+ * инструментов. Переменные берутся из темы (`--ide-*`), чтобы панель меняла
+ * цвета вместе с ней.
+ */
+
+.aroma-env {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+  color: var(--ide-fg);
+}
+
+/* --- Свёрнутая шапка ----------------------------------------------------- */
+
+/*
+ * Свёрнутое состояние — это кнопка на всю ширину: клик по всей строке
+ * разворачивает, а не только по стрелке.
+ */
+.aroma-env__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--ide-border);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aroma-env__toggle:hover {
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.aroma-env__chevron {
+  flex-shrink: 0;
+  width: 10px;
+  font-size: 9px;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-env__toggle-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-env__active-name {
+  flex-shrink: 0;
+  max-width: 45%;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(78, 201, 176, 0.16);
+  color: #4ec9b0;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Развёрнутая шапка --------------------------------------------------- */
+
+.aroma-env__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.aroma-env__header .aroma-env__toggle {
+  border-bottom: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+/*
+ * «Плюс» добавления — главное действие панели, поэтому он заметнее прочих
+ * кнопок: пользователь должен найти его без поиска.
+ */
+.aroma-env__add {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  padding: 0;
+  border: 1px solid var(--ide-accent);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-accent);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.aroma-env__add:hover {
+  background: var(--ide-accent);
+  color: #fff;
+}
+
+/* --- Список окружений ---------------------------------------------------- */
+
+.aroma-env__list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.aroma-env__item {
+  padding: 8px;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--ide-radius, 5px);
+  background: var(--ide-sidebar-bg);
+}
+
+/* Активное окружение выделено слева: сразу видно, что применяется. */
+.aroma-env__item--active {
+  border-color: var(--ide-accent);
+  box-shadow: inset 2px 0 0 var(--ide-accent);
+}
+
+.aroma-env__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.aroma-env__pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1;
+}
+
+.aroma-env__pick input {
+  accent-color: var(--ide-accent);
+  flex-shrink: 0;
+}
+
+.aroma-env__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-env__icon {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.aroma-env__icon:hover {
+  background: rgba(244, 135, 113, 0.16);
+  color: #f48771;
+}
+
+.aroma-env__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.aroma-env__tool {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.16);
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-env__tool b {
+  color: var(--ide-fg);
+  font-weight: 600;
+}
+
+.aroma-env__root {
+  margin: 6px 0 0;
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-env__muted {
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+  font-style: italic;
+}
+
+.aroma-env__empty {
+  padding: 14px 10px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-env__foot {
+  padding: 6px 10px;
+  border-top: 1px solid var(--ide-border);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  min-height: 24px;
+}
+
+.aroma-env__foot b {
+  color: #4ec9b0;
+}
+
+/* --- Выбор инструментов -------------------------------------------------- */
+
+.aroma-env__picker {
+  border-top: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.aroma-env__picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-env__picker-body {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 0 6px;
+}
+
+.aroma-env__option {
+  border: 1px solid transparent;
+  border-radius: var(--ide-radius, 4px);
+  padding: 4px 6px;
+  margin-bottom: 2px;
+}
+
+.aroma-env__option--on {
+  border-color: var(--ide-border);
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.aroma-env__option-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.aroma-env__option-head input {
+  accent-color: var(--ide-accent);
+  flex-shrink: 0;
+}
+
+.aroma-env__option-icon {
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+}
+
+.aroma-env__option-name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Тело опции появляется только у выбранного: список не должен разрастаться. */
+.aroma-env__option-body {
+  padding: 4px 0 2px 26px;
+}
+
+.aroma-env__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-env__field select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--ide-border);
+  border-radius: 3px;
+  background: var(--ide-sidebar-bg);
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+}
+
+.aroma-env__field select:focus {
+  outline: none;
+  border-color: var(--ide-accent);
+}
+
+.aroma-env__hint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  line-height: 1.4;
+}
+
+.aroma-env__picker-foot {
+  padding: 6px 10px;
+  border-top: 1px solid var(--ide-border);
+}
+
+.aroma-env__btn {
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--ide-accent);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.aroma-env__btn:hover:not(:disabled) {
+  background: var(--ide-accent);
+  color: #fff;
+}
+
+.aroma-env__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

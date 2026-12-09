@@ -1,0 +1,9 @@
+{
+  "id": "menubar",
+  "name": "Menu Bar",
+  "version": "1.0.0",
+  "description": "Верхнее меню: Файл / Правка / Вид / Помощь, добавляемое плагинами",
+  "entry": "index.js",
+  "style": "style.css",
+  "provides": [{ "id": "menu.api", "version": "1.0.0", "description": "Добавление меню и пунктов" }]
+}

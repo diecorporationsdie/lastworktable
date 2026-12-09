@@ -1,0 +1,459 @@
+/*
+ * Менеджер плагинов.
+ *
+ * Плотный список: у плагина есть имя, id, версия, источник и состояние.
+ * Всё это должно читаться, не занимая пол-экрана.
+ *
+ * Переменные берутся из темы (`--ide-*`). Свои имена не вводятся: панель
+ * должна менять цвета вместе с темой, а не оставаться тёмной на светлой.
+ */
+
+.aroma-plugins {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+  color: var(--ide-fg);
+  background: var(--ide-bg);
+}
+
+.aroma-plugins__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.aroma-plugins__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aroma-plugins__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* --- Вкладки групп -------------------------------------------------------
+ *
+ * Горизонтальная лента, а не выпадающий список: групп немного, и видеть все
+ * сразу важнее, чем экономить строку. Прокрутка вместо переноса — иначе при
+ * десяти группах вкладки съедали бы треть окна.
+ */
+.aroma-plugins__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 12px 0;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aroma-plugins__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.aroma-plugins__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.aroma-plugins__tab:hover {
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--ide-fg);
+}
+
+/*
+ * Активная вкладка «приклеена» к списку: тот же фон и та же рамка снизу,
+ * что у панели. Так видно, к чему относится список под ней.
+ */
+.aroma-plugins__tab--active {
+  background: var(--ide-sidebar-bg);
+  border-color: var(--ide-border);
+  color: var(--ide-fg);
+  font-weight: 600;
+}
+
+.aroma-plugins__tab-count {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.2);
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-plugins__tab--active .aroma-plugins__tab-count {
+  background: rgba(10, 132, 255, 0.22);
+  color: var(--ide-fg);
+}
+
+.aroma-plugins__tab--add {
+  color: var(--ide-fg-muted);
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px 10px;
+}
+
+.aroma-plugins__tab--add:hover {
+  color: var(--ide-accent);
+}
+
+/* Главное действие на вкладке группы — активация набора. */
+.aroma-plugins__btn--primary {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.aroma-plugins__btn--primary:hover {
+  filter: brightness(1.1);
+}
+
+/* --- Членство в группе -------------------------------------------------- */
+
+.aroma-plugins__member {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.aroma-plugins__member input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--ide-accent);
+  cursor: pointer;
+}
+
+.aroma-plugins__group-select {
+  max-width: 130px;
+  padding: 3px 6px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.aroma-plugins__group-select:hover {
+  border-color: var(--ide-accent);
+  color: var(--ide-fg);
+}
+
+/* Бейдж «плагин входит в группу N» на вкладке «Все». */
+.aroma-plugins__badge--group {
+  background: rgba(10, 132, 255, 0.16);
+  color: var(--ide-accent);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.aroma-plugins__btn {
+  padding: 5px 12px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.aroma-plugins__btn:hover {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.aroma-plugins__btn--ghost {
+  color: var(--ide-fg-muted);
+}
+
+.aroma-plugins__btn--danger {
+  color: #f48771;
+  border-color: #f4877155;
+}
+
+.aroma-plugins__btn--danger:hover {
+  background: #f4877122;
+  border-color: #f48771;
+  color: #f48771;
+}
+
+.aroma-plugins__search {
+  padding: 8px 12px;
+  flex-shrink: 0;
+}
+
+.aroma-plugins__search input {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 12px;
+}
+
+.aroma-plugins__search input::placeholder {
+  color: var(--ide-fg-muted);
+}
+
+.aroma-plugins__search input:focus {
+  outline: none;
+  border-color: var(--ide-accent);
+}
+
+.aroma-plugins__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.aroma-plugins__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 5px);
+  background: var(--ide-sidebar-bg);
+}
+
+.aroma-plugins__item:hover {
+  border-color: var(--ide-accent);
+}
+
+/*
+ * Отключённый плагин приглушён, но тумблер остаётся ярким: он должен
+ * показывать, что плагин выключен, а не исчезать вместе с содержимым.
+ */
+.aroma-plugins__item--off {
+  opacity: 0.65;
+}
+
+.aroma-plugins__item--off .aroma-plugins__controls {
+  opacity: 1;
+}
+
+.aroma-plugins__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.aroma-plugins__name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-plugins__id {
+  margin: 2px 0 0;
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-plugins__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.aroma-plugins__badge {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.16);
+  font-size: 9px;
+  color: var(--ide-fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.aroma-plugins__badge--on {
+  background: rgba(78, 201, 176, 0.16);
+  color: #4ec9b0;
+}
+
+.aroma-plugins__desc {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+  line-height: 1.45;
+}
+
+.aroma-plugins__error {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #f48771;
+  line-height: 1.45;
+}
+
+.aroma-plugins__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Переключатель: без него не понять, включён плагин или нет. */
+.aroma-plugins__switch {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.aroma-plugins__switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.aroma-plugins__slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.3);
+  border: 1px solid var(--ide-border);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.aroma-plugins__slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ide-fg-muted);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.aroma-plugins__switch input:checked + .aroma-plugins__slider {
+  background: rgba(78, 201, 176, 0.28);
+  border-color: #4ec9b088;
+}
+
+.aroma-plugins__switch input:checked + .aroma-plugins__slider::before {
+  transform: translateX(14px);
+  background: #4ec9b0;
+}
+
+.aroma-plugins__switch input:focus-visible + .aroma-plugins__slider {
+  outline: 2px solid var(--ide-accent);
+  outline-offset: 2px;
+}
+
+.aroma-plugins__empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--ide-fg-muted);
+  line-height: 1.5;
+}
+
+.aroma-plugins__foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--ide-border);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  min-height: 26px;
+  flex-shrink: 0;
+}
+
+.aroma-plugins__foot[data-kind='error'] {
+  color: #f48771;
+}
+
+.aroma-plugins__foot[data-kind='ok'] {
+  color: #4ec9b0;
+}
+
+/* --- Модальное окно ------------------------------------------------------ */
+
+/*
+ * Карточка выше и шире стандартной: список плагинов с описаниями в узкую
+ * карточку не влезает. Высота ограничена окном, чтобы список прокручивался
+ * внутри, а не растягивал страницу.
+ */
+.aroma-plugins-card {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 92vw);
+  max-height: min(80vh, 720px);
+  overflow: hidden;
+}
+
+.aroma-plugins-card .ide-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.aroma-plugins__close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aroma-plugins__close:hover {
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ide-fg);
+}
+
+.aroma-plugins-card .aroma-plugins {
+  flex: 1;
+  min-height: 0;
+}
+
+.aroma-plugins__actions {
+  padding: 8px 12px 0;
+  flex-wrap: wrap;
+}

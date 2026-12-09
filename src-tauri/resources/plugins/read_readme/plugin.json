@@ -1,0 +1,9 @@
+{
+  "id": "read_readme",
+  "name": "Markdown Preview",
+  "version": "1.0.0",
+  "description": "ПКМ по .md в проводнике — открыть превью Markdown в отдельной вкладке",
+  "entry": "index.js",
+  "style": "style.css",
+  "requires": [{ "id": "explorer.api", "version": "^1.0.0", "optional": true }]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "syntax",
+  "name": "Syntax Core",
+  "version": "1.0.0",
+  "description": "Реестр языков и файловых типов: подсветка подключается плагинами",
+  "entry": "index.js",
+  "style": "style.css",
+  "provides": [
+    {
+      "id": "syntax.api",
+      "version": "1.0.0",
+      "description": "Регистрация языков, определение по пути, инкрементальная токенизация"
+    }
+  ],
+  "outputs": [{ "id": "changed", "description": "Набор языков изменился" }]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "lsp",
+  "name": "Language Server",
+  "version": "1.0.0",
+  "description": "LSP-клиент: автодополнение и диагностика от rust-analyzer и typescript-language-server",
+  "entry": "index.js",
+  "requires": [
+    { "id": "editor.api", "version": "^1.0.0", "optional": true },
+    { "id": "syntax.api", "version": "^1.0.0", "optional": true }
+  ],
+  "provides": [{ "id": "lsp.api", "version": "1.0.0", "description": "Запросы к языковому серверу" }],
+  "outputs": [{ "id": "stateChanged", "description": "Состояние серверов изменилось" }]
+}

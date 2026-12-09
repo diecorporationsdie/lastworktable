@@ -1,0 +1,14 @@
+{
+  "id": "editor",
+  "name": "Editor",
+  "version": "1.0.0",
+  "description": "Редактор кода: вкладки, подсветка через syntax.api, автосохранение",
+  "entry": "index.js",
+  "style": "style.css",
+  "provides": [{ "id": "editor.api", "version": "1.0.0", "description": "Открытие файлов, вкладки, курсор" }],
+  "outputs": [
+    { "id": "opened", "description": "Файл открыт" },
+    { "id": "saved", "description": "Файл сохранён" },
+    { "id": "activeChanged", "description": "Сменилась активная вкладка" }
+  ]
+}

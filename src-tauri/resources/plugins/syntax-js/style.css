@@ -1,0 +1,22 @@
+/*
+ * JavaScript / TypeScript: классы поверх общей палитры `syntax`.
+ *
+ * Цвета базовых токенов задаёт плагин `syntax`; здесь — только то, что
+ * специфично для JS/TS.
+ */
+
+/* Декораторы (`@Component`, `@Injectable`) — как в TS-подсветке VS Code. */
+.tok-decorator {
+  color: #dcdcaa;
+  font-style: italic;
+}
+
+/* Шаблонные строки: подчёркиваем `${…}` фоном, чтобы отличать от обычных. */
+.tok-template {
+  color: var(--tok-string);
+}
+
+/* JSX-теги. */
+.tok-tag {
+  color: var(--tok-tag);
+}

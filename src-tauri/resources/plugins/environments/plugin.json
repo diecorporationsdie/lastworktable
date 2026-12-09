@@ -1,0 +1,8 @@
+{
+  "id": "environments",
+  "name": "Environments",
+  "version": "1.0.0",
+  "description": "Отдельное окружение на проект: свои версии Node, Python, компиляторов, Android SDK",
+  "entry": "index.js",
+  "style": "style.css"
+}

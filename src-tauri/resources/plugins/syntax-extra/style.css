@@ -1,0 +1,22 @@
+/*
+ * Дополнительные классы для форматов из `syntax-extra`.
+ *
+ * Базовые цвета токенов задаёт плагин `syntax`; здесь только то, что
+ * специфично для этих форматов.
+ */
+
+/* Markdown: заголовки заметнее остального текста. */
+.tok-type {
+  font-weight: 600;
+}
+
+/* Diff: удалённые строки не должны выглядеть как ошибка кода. */
+.aroma-line .tok-invalid {
+  text-decoration: none;
+  background: rgba(244, 135, 113, 0.12);
+}
+
+/* YAML/TOML: секции и ключи. */
+.tok-attribute {
+  color: var(--tok-attribute);
+}

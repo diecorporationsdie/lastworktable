@@ -1,0 +1,328 @@
+/*
+ * Превью Markdown.
+ *
+ * Окно широкое: документ с таблицами и кодом в узкую карточку не влезает.
+ * Слева — оглавление, справа — текст; на узком экране оглавление убирается.
+ *
+ * Всё оформление привязано к переменным темы (`--ide-*`), чтобы превью не
+ * оставалось тёмным на светлой теме.
+ */
+
+.md-preview__backdrop {
+  padding: 24px;
+}
+
+.md-preview {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 94vw);
+  height: min(86vh, 860px);
+  max-height: 86vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.md-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.md-preview__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.md-preview__btn {
+  padding: 4px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.md-preview__btn:hover {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.md-preview__btn--ghost {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.md-preview__btn--ghost:hover {
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ide-fg);
+}
+
+.md-preview__layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* --- Оглавление --- */
+
+.md-preview__toc {
+  width: 220px;
+  flex-shrink: 0;
+  padding: 10px 6px 10px 8px;
+  border-right: 1px solid var(--ide-border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.md-preview__toc[hidden] {
+  display: none;
+}
+
+.md-preview__toc-title {
+  padding: 0 8px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ide-fg-muted);
+}
+
+.md-preview__toc-link {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.md-preview__toc-link:hover {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--ide-fg);
+}
+
+/* --- Документ --- */
+
+.md-preview__body {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 28px 40px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: var(--ide-fg);
+  font-family: var(--ide-font);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/*
+ * Ширина строки: 900px текста подряд читать невозможно. Ограничение
+ * по `ch` держит меру независимо от размера окна.
+ */
+.md-preview__body > * {
+  max-width: 78ch;
+}
+
+.md-preview__body h1,
+.md-preview__body h2,
+.md-preview__body h3,
+.md-preview__body h4,
+.md-preview__body h5,
+.md-preview__body h6 {
+  margin: 1.4em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ide-fg);
+  scroll-margin-top: 8px;
+}
+
+.md-preview__body h1 {
+  margin-top: 0;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 24px;
+}
+
+.md-preview__body h2 {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 19px;
+}
+
+.md-preview__body h3 {
+  font-size: 16px;
+}
+
+.md-preview__body h4 {
+  font-size: 14px;
+}
+
+.md-preview__body h5,
+.md-preview__body h6 {
+  font-size: 13px;
+  color: var(--ide-fg-muted);
+}
+
+.md-preview__body p {
+  margin: 0.7em 0;
+}
+
+.md-preview__body a {
+  color: var(--ide-accent);
+  text-decoration: none;
+}
+
+.md-preview__body a:hover {
+  text-decoration: underline;
+}
+
+.md-preview__body strong {
+  font-weight: 700;
+}
+
+.md-preview__body del {
+  opacity: 0.65;
+}
+
+.md-preview__body code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.18);
+  font-family: var(--ide-font);
+  font-size: 0.92em;
+}
+
+.md-preview__body pre {
+  margin: 0.9em 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: var(--ide-sidebar-bg);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.md-preview__body pre code {
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.md-preview__body blockquote {
+  margin: 0.9em 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--ide-accent);
+  background: rgba(10, 132, 255, 0.06);
+  color: var(--ide-fg-muted);
+}
+
+.md-preview__body ul,
+.md-preview__body ol {
+  margin: 0.7em 0;
+  padding-left: 1.6em;
+}
+
+.md-preview__body li {
+  margin: 0.25em 0;
+}
+
+.md-preview__body li.md-task {
+  list-style: none;
+  margin-left: -1.3em;
+}
+
+.md-preview__body li.md-task input {
+  margin-right: 6px;
+  accent-color: var(--ide-accent);
+}
+
+.md-preview__body hr {
+  height: 1px;
+  margin: 1.6em 0;
+  border: 0;
+  background: var(--ide-border);
+}
+
+.md-preview__body table {
+  margin: 1em 0;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.md-preview__body th,
+.md-preview__body td {
+  padding: 6px 12px;
+  border: 1px solid var(--ide-border);
+  text-align: left;
+}
+
+.md-preview__body th {
+  background: var(--ide-sidebar-bg);
+  font-weight: 600;
+}
+
+.md-preview__body tbody tr:nth-child(even) {
+  background: rgba(128, 128, 128, 0.05);
+}
+
+.md-preview__body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--ide-radius, 4px);
+}
+
+/* --- Служебные сообщения --- */
+
+.md-preview__note,
+.md-preview__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ide-fg-muted);
+}
+
+.md-preview__error {
+  color: #f48771;
+}
+
+/* Узкое окно: оглавление отнимает место у текста, поэтому убираем его. */
+@media (max-width: 760px) {
+  .md-preview__toc {
+    display: none;
+  }
+
+  .md-preview__body {
+    padding: 16px;
+  }
+}

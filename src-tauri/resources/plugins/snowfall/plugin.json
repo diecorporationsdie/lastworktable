@@ -1,0 +1,7 @@
+{
+  "id": "snowfall",
+  "name": "Snowfall",
+  "version": "1.0.0",
+  "description": "Ненавязчивый светящийся снег сверху: фон, который не мешает работе",
+  "entry": "index.js"
+}

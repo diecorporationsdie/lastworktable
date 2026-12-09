@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Проверка плагинов</title>
+    <style>
+      body {
+        font-family: ui-monospace, Consolas, monospace;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 16px;
+        font-size: 13px;
+      }
+      #results ul {
+        list-style: none;
+        padding: 0;
+        line-height: 1.7;
+      }
+      .ok { color: #4ec9b0; }
+      .fail { color: #f48771; }
+      .detail { color: #808080; }
+      h1 { font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <h1>Проверка плагинов в браузере</h1>
+    <div id="results">запуск…</div>
+    <script type="module" src="./plugins-check.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Проверка загрузчика плагинов</title>
+    <style>
+      body {
+        font-family: ui-monospace, Consolas, monospace;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 16px;
+        font-size: 13px;
+      }
+      #results { white-space: pre-wrap; line-height: 1.6; }
+      .ok { color: #4ec9b0; }
+      .fail { color: #f48771; }
+      h1 { font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <h1>Проверка GraphModuleLoader в браузере</h1>
+    <div id="results">запуск…</div>
+    <script type="module" src="./loader-check.ts"></script>
+  </body>
+</html>

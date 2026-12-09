@@ -1,0 +1,24 @@
+/*
+ * Rust: дополнительные классы поверх общей палитры.
+ *
+ * Цвета токенов живут в плагине `syntax` — здесь только то, что специфично для
+ * Rust и не имеет смысла в других языках.
+ */
+
+/* Макросы (`println!`, `vec!`) — заметно отличаются от функций. */
+.tok-macro {
+  color: var(--tok-macro);
+  font-weight: 600;
+}
+
+/* Лайфтаймы (`'a`, `'static`) — курсив, как в rust-analyzer. */
+.tok-lifetime {
+  color: var(--tok-lifetime);
+  font-style: italic;
+}
+
+/* Атрибуты (`#[derive(...)]`, `#![no_std]`) — приглушённые. */
+.tok-attribute {
+  color: var(--tok-attribute);
+  opacity: 0.85;
+}

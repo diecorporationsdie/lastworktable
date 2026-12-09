@@ -1,0 +1,9 @@
+{
+  "id": "syntax-js",
+  "name": "JavaScript / TypeScript Syntax",
+  "version": "1.0.0",
+  "description": "Подсветка JS, TS, JSX, TSX: шаблонные строки, регулярки, типы, декораторы",
+  "entry": "index.js",
+  "style": "style.css",
+  "requires": [{ "id": "syntax.api", "version": "^1.0.0" }]
+}

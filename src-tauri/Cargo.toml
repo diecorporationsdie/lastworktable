@@ -1,0 +1,61 @@
+[package]
+name = "last-work-table"
+version = "0.7.0"
+description = "LAST WORK TABLE"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Roman Agafonov <diecorporationsdie@gmail.com>"]
+license-file = "../LICENSE"
+
+[package.metadata]
+donate = "https://pay.cloudtips.ru/p/1cc0e1e4"
+
+[lib]
+name = "last_work_table_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+portable-pty = "0.8"
+
+# Наблюдение за файловой системой: горячая перезагрузка плагинов, live-reload
+# проектов, реакция на файлы, которые пишут внешние тулчейны.
+notify = "8"
+# Бинарные данные через IPC: картинки, PDF, прошивки, герберы, ассеты.
+base64 = "0.22"
+# Поиск по проекту: IDE без grep — не IDE.
+regex = "1"
+# Мьютексы без отравления: паника в одном обработчике не должна навсегда
+# ломать терминал или хранилище.
+parking_lot = "0.12"
+# Логи в файл: без них жалобы «ничего не работает» неотлаживаемы.
+log = "0.4"
+# Порты для контроллеров: прошивка, мониторинг, обмен с платой.
+serialport = "4"
+# Установка плагинов из .zip: разархивация в каталог пользователя.
+# Стандартное сжатие; остальные алгоритмы тянут лишние зависимости.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# --- Только Windows ---------------------------------------------------------
+# «Открыть в LAST WORK TABLE» в контекстном меню проводника: запись в HKCU.
+# Пакет нужен только на Windows, поэтому зависимость под условием.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+# --- Профили сборки ---------------------------------------------------------
+# Зависимости в dev собираем с оптимизацией: IDE заметно быстрее, инкремент
+# нашего крейта остаётся быстрым (меняется только наш код).
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,51 @@
+/*
+ * Классы токенов — единые для всех языковых плагинов.
+ *
+ * Плагин языка отдаёт только тип токена; цвета живут здесь. Поэтому тема
+ * меняется в одном месте, а не в каждом плагине, и новый язык автоматически
+ * получает правильную палитру.
+ */
+
+:root {
+  --tok-comment: #6a9955;
+  --tok-string: #ce9178;
+  --tok-template: #ce9178;
+  --tok-number: #b5cea8;
+  --tok-keyword: #569cd6;
+  --tok-type: #4ec9b0;
+  --tok-namespace: #4ec9b0;
+  --tok-function: #dcdcaa;
+  --tok-variable: #9cdcfe;
+  --tok-property: #9cdcfe;
+  --tok-constant: #4fc1ff;
+  --tok-operator: #d4d4d4;
+  --tok-punctuation: #808080;
+  --tok-tag: #569cd6;
+  --tok-attribute: #9cdcfe;
+  --tok-decorator: #dcdcaa;
+  --tok-regexp: #d16969;
+  --tok-macro: #c586c0;
+  --tok-lifetime: #c586c0;
+  --tok-invalid: #f48771;
+}
+
+.tok-comment { color: var(--tok-comment); font-style: italic; }
+.tok-string { color: var(--tok-string); }
+.tok-template { color: var(--tok-template); }
+.tok-number { color: var(--tok-number); }
+.tok-keyword { color: var(--tok-keyword); }
+.tok-type { color: var(--tok-type); }
+.tok-namespace { color: var(--tok-namespace); }
+.tok-function { color: var(--tok-function); }
+.tok-variable { color: var(--tok-variable); }
+.tok-property { color: var(--tok-property); }
+.tok-constant { color: var(--tok-constant); }
+.tok-operator { color: var(--tok-operator); }
+.tok-punctuation { color: var(--tok-punctuation); }
+.tok-tag { color: var(--tok-tag); }
+.tok-attribute { color: var(--tok-attribute); }
+.tok-decorator { color: var(--tok-decorator); font-style: italic; }
+.tok-regexp { color: var(--tok-regexp); }
+.tok-macro { color: var(--tok-macro); }
+.tok-lifetime { color: var(--tok-lifetime); font-style: italic; }
+.tok-invalid { color: var(--tok-invalid); text-decoration: underline wavy; }

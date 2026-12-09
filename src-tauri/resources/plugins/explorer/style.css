@@ -1,0 +1,251 @@
+/* ===== Заголовок и фильтр ===== */
+
+.explorer-header {
+  padding: 6px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--ide-fg-muted);
+  border-bottom: 1px solid var(--ide-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.explorer-filter {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.explorer-filter-input {
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.explorer-filter-input:focus {
+  border-color: var(--ide-accent);
+}
+
+.explorer-filter-input::placeholder {
+  color: var(--ide-fg-muted);
+}
+
+/* ===== Дерево ===== */
+
+.explorer-tree {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+  min-height: 0;
+  outline: none;
+  scrollbar-width: thin;
+}
+
+.explorer-node {
+  display: flex;
+  flex-direction: column;
+}
+
+.explorer-children {
+  display: flex;
+  flex-direction: column;
+  margin-left: 10px;
+  padding-left: 4px;
+  border-left: 1px solid var(--ide-border);
+}
+
+.explorer-children[hidden] {
+  display: none;
+}
+
+.explorer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 13px;
+  color: var(--ide-fg);
+  outline: none;
+}
+
+.explorer-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.explorer-row:focus-visible,
+.explorer-row.selected {
+  background: rgba(10, 132, 255, 0.18);
+}
+
+.explorer-row.active-file .explorer-label {
+  color: var(--ide-accent);
+}
+
+.explorer-row.is-dir {
+  color: var(--ide-fg);
+  font-weight: 500;
+}
+
+.explorer-row.is-file {
+  color: var(--ide-fg-muted);
+  font-weight: 400;
+}
+
+.explorer-row.expanded {
+  font-weight: 600;
+}
+
+.explorer-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  flex-shrink: 0;
+  color: var(--ide-fg-muted);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.explorer-icon {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1;
+  /*
+   * Ширина фиксирована: глифы разной ширины (`#`, `TS`, `🦀`) иначе
+   * сдвигали бы имена файлов в колонке.
+   */
+  width: 16px;
+  text-align: center;
+  /*
+   * Эмодзи рисуются цветными, поэтому `color` на них не действует. Для
+   * текстовых глифов (`TS`, `#`, `C+`) цвет работает — и это главное:
+   * они и нужны там, где эмодзи нет.
+   */
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+}
+
+.explorer-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Служебные сообщения ===== */
+
+.explorer-placeholder {
+  padding: 24px 16px;
+  color: var(--ide-fg-muted);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.explorer-empty-node {
+  padding: 2px 8px 2px 20px;
+  color: var(--ide-fg-muted);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.explorer-error {
+  padding: 4px 8px 4px 20px;
+  color: #f48771;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* ===== Контекстное меню ===== */
+
+.explorer-menu {
+  position: fixed;
+  min-width: 220px;
+  padding: 4px 0;
+  background: var(--ide-sidebar-bg);
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+}
+
+.explorer-menu[hidden] {
+  display: none;
+}
+
+.explorer-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--ide-fg);
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Подпись занимает всё свободное место, сочетание клавиш прижимается вправо. */
+.explorer-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explorer-menu-keys {
+  flex-shrink: 0;
+  font-family: var(--ide-font-mono, monospace);
+  font-size: 10px;
+  color: var(--ide-fg-dim);
+  opacity: 0.7;
+}
+
+.explorer-menu-item:hover,
+.explorer-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+
+/* Недоступный пункт виден, но не реагирует: так понятно, что операция есть. */
+.explorer-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.explorer-menu-item:disabled:hover {
+  background: transparent;
+}
+
+.explorer-menu-item.danger {
+  color: #f48771;
+}
+
+.explorer-menu-item.danger:hover {
+  background: rgba(244, 135, 113, 0.14);
+}
+
+.explorer-menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--ide-border);
+}

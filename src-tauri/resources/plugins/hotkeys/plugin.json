@@ -1,0 +1,8 @@
+{
+  "id": "hotkeys",
+  "name": "Hotkeys",
+  "version": "1.0.0",
+  "description": "Управление горячими клавишами: список, переназначение, сброс",
+  "entry": "index.js",
+  "style": "style.css"
+}

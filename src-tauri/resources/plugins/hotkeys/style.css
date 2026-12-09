@@ -1,0 +1,208 @@
+/*
+ * Настройка горячих клавиш.
+ *
+ * Таблица «сочетание — команда»: сочетание редактируется прямо в строке,
+ * поэтому поле ввода — главный элемент, а не вспомогательный.
+ */
+
+.aroma-hotkeys {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.aroma-hotkeys__bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.aroma-hotkeys__bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 12px;
+}
+
+.aroma-hotkeys__bar input::placeholder {
+  color: var(--ide-fg-muted);
+}
+
+.aroma-hotkeys__bar input:focus {
+  outline: none;
+  border-color: var(--ide-accent);
+}
+
+.aroma-hotkeys__btn {
+  padding: 6px 12px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.aroma-hotkeys__btn:hover {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.aroma-hotkeys__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.aroma-hotkeys__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+}
+
+.aroma-hotkeys__row:last-child {
+  border-bottom: 0;
+}
+
+/*
+ * Поле сочетания похоже на кнопку, но остаётся полем: пользователь нажимает
+ * его и вводит клавиши. Ширина фиксирована, чтобы колонка не «прыгала».
+ */
+.aroma-hotkeys__keys {
+  width: 150px;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: var(--ide-sidebar-bg);
+  color: var(--ide-fg);
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+  font-size: 11px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.aroma-hotkeys__keys:focus {
+  outline: none;
+  border-color: var(--ide-accent);
+  background: rgba(0, 122, 204, 0.12);
+}
+
+.aroma-hotkeys__info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.aroma-hotkeys__command {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-hotkeys__id {
+  font-family: var(--ide-font-mono, ui-monospace, Consolas, monospace);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroma-hotkeys__reset {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.aroma-hotkeys__reset:hover {
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ide-fg);
+}
+
+.aroma-hotkeys__empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--ide-fg-muted);
+}
+
+.aroma-hotkeys__foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--ide-border);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  min-height: 26px;
+  flex-shrink: 0;
+}
+
+.aroma-hotkeys__foot[data-kind='error'] {
+  color: #f48771;
+}
+
+.aroma-hotkeys__foot[data-kind='ok'] {
+  color: #4ec9b0;
+}
+
+/* --- Модальное окно ------------------------------------------------------ */
+
+.aroma-hotkeys-card {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 94vw);
+  max-height: min(82vh, 760px);
+  overflow: hidden;
+}
+
+.aroma-hotkeys-card .ide-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.aroma-hotkeys-card .aroma-hotkeys {
+  flex: 1;
+  min-height: 0;
+}
+
+.aroma-hotkeys__close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aroma-hotkeys__close:hover {
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ide-fg);
+}

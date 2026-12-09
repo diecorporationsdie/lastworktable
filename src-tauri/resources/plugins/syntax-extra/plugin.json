@@ -1,0 +1,9 @@
+{
+  "id": "syntax-extra",
+  "name": "Syntax: Extra Formats",
+  "version": "1.0.0",
+  "description": "Подсветка CSS, HTML, XML, Markdown, YAML, TOML, INI, diff, Shell, PowerShell, Python, Ruby, Lua, Go, C, C++, C#, Java, Kotlin, Swift, PHP, SQL",
+  "entry": "index.js",
+  "style": "style.css",
+  "requires": [{ "id": "syntax.api", "version": "^1.0.0" }]
+}

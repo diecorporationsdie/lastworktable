@@ -1,0 +1,220 @@
+/* ===== Вкладки терминалов ===== */
+
+.terminal-tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 28px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  background: var(--ide-sidebar-bg);
+  border-bottom: 1px solid var(--ide-border);
+  scrollbar-width: thin;
+}
+
+.terminal-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 12px;
+  font-size: 11px;
+  color: var(--ide-fg-muted);
+  border-right: 1px solid var(--ide-border);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.terminal-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ide-fg);
+}
+
+.terminal-tab.active {
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  box-shadow: inset 0 2px 0 var(--ide-accent);
+}
+
+/* Завершённый процесс: вкладка не «врёт», что терминал жив. */
+.terminal-tab[data-state="exited"] .terminal-tab-label {
+  color: var(--ide-fg-muted);
+  text-decoration: line-through;
+}
+
+.terminal-tab[data-state="error"] .terminal-tab-label {
+  color: #f48771;
+}
+
+.terminal-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.terminal-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.terminal-tab:hover .terminal-tab-close,
+.terminal-tab.active .terminal-tab-close {
+  opacity: 1;
+}
+
+.terminal-tab-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--ide-fg);
+}
+
+/* ===== Полотно ===== */
+
+.terminal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.terminal-host {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 8px;
+  background: var(--ide-bg);
+  overflow: hidden;
+}
+
+.terminal-host[hidden] {
+  display: none;
+}
+
+.terminal-host .xterm {
+  height: 100%;
+}
+
+/* ===== Стили xterm (минимально необходимые) ===== */
+
+.xterm {
+  cursor: text;
+  position: relative;
+  user-select: none;
+}
+.xterm.focus,
+.xterm:focus {
+  outline: none;
+}
+.xterm .xterm-helpers {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+}
+.xterm .xterm-helper-textarea {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  position: absolute;
+  opacity: 0;
+  left: -9999em;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: -5;
+  white-space: nowrap;
+  overflow: hidden;
+  resize: none;
+}
+.xterm .composition-view {
+  background: #000;
+  color: #fff;
+  display: none;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 1;
+}
+.xterm .composition-view.active {
+  display: block;
+}
+.xterm .xterm-viewport {
+  background-color: transparent;
+  overflow-y: scroll;
+  cursor: default;
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.xterm .xterm-screen {
+  position: relative;
+}
+.xterm .xterm-screen canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.xterm .xterm-scroll-area {
+  visibility: hidden;
+}
+.xterm-char-measure-element {
+  display: inline-block;
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: -9999em;
+  line-height: normal;
+}
+.xterm.enable-mouse-events {
+  cursor: default;
+}
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer {
+  cursor: pointer;
+}
+.xterm.column-select.focus {
+  cursor: crosshair;
+}
+.xterm .xterm-accessibility,
+.xterm .xterm-message {
+  position: absolute;
+  left: -9999em;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 10;
+  color: transparent;
+}
+.xterm .live-region {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.xterm-dim {
+  opacity: 0.5;
+}
+.xterm-underline-1 {
+  text-decoration: underline;
+}
+.xterm-overline {
+  text-decoration: overline;
+}
+.xterm-strikethrough {
+  text-decoration: line-through;
+}

@@ -1,0 +1,323 @@
+/*
+ * Учебник проекта.
+ *
+ * Две колонки: список страниц слева, текст справа. Редактор занимает то же
+ * место, что и текст, — переключение режимов не двигает верстку, поэтому
+ * взгляд не теряет место, где остановился.
+ *
+ * Цвета — только из переменных темы.
+ */
+
+.lwt-wiki__backdrop {
+  padding: 24px;
+}
+
+.lwt-wiki {
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, 94vw);
+  height: min(88vh, 880px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.lwt-wiki__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.lwt-wiki__titles {
+  min-width: 0;
+}
+
+.lwt-wiki__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lwt-wiki__path {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--ide-font);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+}
+
+.lwt-wiki__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.lwt-wiki__btn {
+  padding: 4px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: transparent;
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.lwt-wiki__btn:hover {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #fff;
+}
+
+.lwt-wiki__btn--ghost {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--ide-fg-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.lwt-wiki__btn--ghost:hover {
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ide-fg);
+}
+
+/* --- Раскладка --- */
+
+.lwt-wiki__layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lwt-wiki__list {
+  width: 200px;
+  flex-shrink: 0;
+  padding: 8px 6px;
+  border-right: 1px solid var(--ide-border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.lwt-wiki__page {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.lwt-wiki__page:hover {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--ide-fg);
+}
+
+/* Открытая страница видна: иначе непонятно, где находишься. */
+.lwt-wiki__page--active {
+  background: rgba(10, 132, 255, 0.16);
+  color: var(--ide-fg);
+  font-weight: 600;
+}
+
+.lwt-wiki__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* --- Текст --- */
+
+.lwt-wiki__body {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 28px 40px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: var(--ide-fg);
+  font-family: var(--ide-font);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Мера строки: длинный текст на всю ширину читать невозможно. */
+.lwt-wiki__body > * {
+  max-width: 78ch;
+}
+
+.lwt-wiki__body h1,
+.lwt-wiki__body h2,
+.lwt-wiki__body h3,
+.lwt-wiki__body h4 {
+  margin: 1.3em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lwt-wiki__body h1 {
+  margin-top: 0;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 22px;
+}
+
+.lwt-wiki__body h2 {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 17px;
+}
+
+.lwt-wiki__body h3 {
+  font-size: 15px;
+}
+
+.lwt-wiki__body p {
+  margin: 0.7em 0;
+}
+
+.lwt-wiki__body a {
+  color: var(--ide-accent);
+  text-decoration: none;
+}
+
+.lwt-wiki__body a:hover {
+  text-decoration: underline;
+}
+
+.lwt-wiki__body code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.18);
+  font-family: var(--ide-font);
+  font-size: 0.92em;
+}
+
+.lwt-wiki__body pre {
+  margin: 0.9em 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ide-border);
+  border-radius: var(--ide-radius, 4px);
+  background: var(--ide-sidebar-bg);
+  overflow-x: auto;
+}
+
+.lwt-wiki__body pre code {
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.lwt-wiki__body blockquote {
+  margin: 0.9em 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--ide-accent);
+  background: rgba(10, 132, 255, 0.06);
+  color: var(--ide-fg-muted);
+}
+
+.lwt-wiki__body ul,
+.lwt-wiki__body ol {
+  margin: 0.7em 0;
+  padding-left: 1.6em;
+}
+
+.lwt-wiki__body li {
+  margin: 0.25em 0;
+}
+
+.lwt-wiki__body hr {
+  height: 1px;
+  margin: 1.6em 0;
+  border: 0;
+  background: var(--ide-border);
+}
+
+/* --- Редактор --- */
+
+/*
+ * Редактор занимает ровно то же место, что и текст: переключение режимов
+ * не прыгает по высоте.
+ */
+.lwt-wiki__editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 20px 24px;
+  border: 0;
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  font-family: var(--ide-font);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  tab-size: 2;
+}
+
+.lwt-wiki__editor:focus {
+  box-shadow: inset 0 0 0 1px var(--ide-accent);
+}
+
+/* --- Служебное --- */
+
+.lwt-wiki__foot {
+  padding: 6px 14px;
+  border-top: 1px solid var(--ide-border);
+  font-size: 10px;
+  color: var(--ide-fg-muted);
+  min-height: 24px;
+  flex-shrink: 0;
+}
+
+.lwt-wiki__foot[data-kind='error'] {
+  color: #f48771;
+}
+
+.lwt-wiki__foot[data-kind='ok'] {
+  color: #4ec9b0;
+}
+
+.lwt-wiki__empty {
+  padding: 16px 12px;
+  margin: 0;
+  text-align: center;
+  color: var(--ide-fg-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Узкое окно: список страниц уводим наверх, текст получает всю ширину. */
+@media (max-width: 720px) {
+  .lwt-wiki__layout {
+    flex-direction: column;
+  }
+
+  .lwt-wiki__list {
+    width: auto;
+    max-height: 110px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ide-border);
+  }
+}

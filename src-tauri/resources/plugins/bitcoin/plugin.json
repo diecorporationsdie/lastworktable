@@ -1,0 +1,8 @@
+{
+  "id": "bitcoin",
+  "name": "Bitcoin Ticker",
+  "version": "1.0.0",
+  "description": "Курс биткоина и мини-график в правом нижнем углу",
+  "entry": "index.js",
+  "style": "style.css"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "syntax-rust",
+  "name": "Rust Syntax",
+  "version": "1.0.0",
+  "description": "Подсветка Rust: строки, лайфтаймы, макросы, атрибуты, вложенные комментарии",
+  "entry": "index.js",
+  "style": "style.css",
+  "requires": [{ "id": "syntax.api", "version": "^1.0.0" }]
+}

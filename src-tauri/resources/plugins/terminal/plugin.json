@@ -1,0 +1,8 @@
+{
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "1.0.0",
+  "description": "Интерактивный шелл на xterm.js: вкладки, перезапуск, история",
+  "entry": "index.js",
+  "style": "style.css"
+}
