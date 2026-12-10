@@ -255,6 +255,33 @@ class ExplorerNode {
     return this.#row;
   }
 
+  /** Контейнер детей: нужен для inline-ввода имени внутри папки. */
+  get childrenElement() {
+    return this.#childrenEl;
+  }
+
+  /**
+   * Найти вложенный узел по пути.
+   *
+   * Ищет только среди уже отрисованных детей: если папка не раскрыта, её
+   * содержимого в DOM нет. Для создания файла это неважно — папку перед
+   * этим раскрывают.
+   *
+   * @param {string} path
+   * @returns {ExplorerNode | null}
+   */
+  findByPath(path) {
+    if (!this.#childrenEl) return null;
+    for (const child of [...this.#childrenEl.children]) {
+      const node = /** @type {any} */ (child)._node;
+      if (!node) continue;
+      if (node.path === path) return node;
+      const deeper = node.findByPath?.(path);
+      if (deeper) return deeper;
+    }
+    return null;
+  }
+
   /** Сбросить кэш каталога: после внешних изменений дерево нужно перечитать. */
   invalidate() {
     if (!this.#entry.isDir) return;
@@ -435,6 +462,8 @@ class ExplorerTree {
   #fsTools;
   /** @type {HTMLElement} */
   #header;
+  /** Подпись в шапке: отдельный узел, чтобы кнопки рядом не затирались. */
+  #headerLabel;
   /** @type {HTMLElement} */
   #container;
   /** @type {ContextMenu} */
@@ -497,13 +526,19 @@ class ExplorerTree {
    * @param {PluginContext} ctx
    * @param {any} fs
    * @param {any} fsTools сервис наблюдения за файлами (`watch` живёт только здесь)
-   * @param {{ header: HTMLElement; container: HTMLElement; filter: HTMLInputElement }} ui
+   * @param {{
+   *   header: HTMLElement;
+   *   headerLabel: HTMLElement;
+   *   container: HTMLElement;
+   *   filter: HTMLInputElement;
+   * }} ui
    */
   constructor(ctx, fs, fsTools, ui) {
     this.#ctx = ctx;
     this.#fs = fs;
     this.#fsTools = fsTools;
     this.#header = ui.header;
+    this.#headerLabel = ui.headerLabel;
     this.#container = ui.container;
     this.#filterInput = ui.filter;
     this.#menu = new ContextMenu();
@@ -859,24 +894,32 @@ class ExplorerTree {
     ]);
   }
 
-  /** @param {'file'|'dir'} kind @param {string} parent */
+  /**
+   * Создать файл или папку.
+   *
+   * Имя вводится прямо в дереве, как в VS Code: строка с полем ввода
+   * появляется в нужном месте, `Enter` создаёт, `Esc` отменяет. Модалка
+   * здесь была бы хуже — она закрывает дерево и не даёт видеть, куда
+   * попадёт файл.
+   *
+   * @param {'file'|'dir'} kind
+   * @param {string} parent
+   */
   async createEntry(parent, kind) {
-    const name = await this.#ctx.ui.prompt(
-      kind === 'file' ? 'Имя нового файла:' : 'Имя новой папки:',
-      {
-        title: kind === 'file' ? 'Новый файл' : 'Новая папка',
-        placeholder: kind === 'file' ? 'main.ts' : 'src',
-        validate: (value) => {
-          const v = value.trim();
-          if (!v) return 'Имя не может быть пустым';
-          if (/[\\/:*?"<>|]/.test(v)) return 'Имя содержит недопустимые символы';
-          return null;
-        },
-      },
-    );
+    // Ввод идёт внутри родителя: раскрываем его, иначе поля не будет видно.
+    this.setExpanded(parent, true);
+    if (parent === this.#rootPath) await this.#render();
+    else await this.#nodeAt(parent)?.renderIfExpanded();
+
+    const host =
+      parent === this.#rootPath
+        ? this.#container
+        : (this.#nodeAt(parent)?.childrenElement ?? this.#container);
+
+    const name = await this.#promptInlineName(host, kind);
     if (!name) return;
 
-    const target = joinPath(parent, name.trim());
+    const target = joinPath(parent, name);
     try {
       if (kind === 'dir') {
         await this.#fs.mkdir(target, false);
@@ -895,9 +938,95 @@ class ExplorerTree {
     this.#ctx.events.emit('explorer:changed', { path: target, kind: 'created' });
   }
 
+  /**
+   * Поле ввода имени прямо в дереве.
+   *
+   * Возвращает введённое имя или `null`, если пользователь отказался.
+   * Расширение не подставляется: VS Code тоже его не подставляет — имя
+   * вводится целиком, `main.ts`, а не `main`.
+   *
+   * @param {HTMLElement} host
+   * @param {'file'|'dir'} kind
+   * @returns {Promise<string | null>}
+   */
+  #promptInlineName(host, kind) {
+    return new Promise((resolve) => {
+      const row = document.createElement('div');
+      row.className = 'explorer-inline-row';
+
+      const icon = document.createElement('span');
+      icon.className = 'explorer-icon';
+      icon.textContent = kind === 'dir' ? '📁' : '📄';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'explorer-inline-input';
+      input.placeholder = kind === 'dir' ? 'имя папки' : 'имя файла, например main.ts';
+      input.spellcheck = false;
+      input.autocomplete = 'off';
+
+      const error = document.createElement('div');
+      error.className = 'explorer-inline-error';
+      error.hidden = true;
+
+      row.append(icon, input);
+      // Поле вставляется первым: новые файлы ожидаешь сверху списка.
+      host.prepend(row);
+      host.appendChild(error);
+
+      /** @param {string | null} value */
+      const finish = (value) => {
+        row.remove();
+        error.remove();
+        resolve(value);
+      };
+
+      /** Проверить имя и показать причину, если оно не годится. */
+      const validate = (/** @type {string} */ value) => {
+        const v = value.trim();
+        if (!v) return 'Имя не может быть пустым';
+        if (/[\\/:*?"<>|]/.test(v)) return 'Имя содержит недопустимые символы';
+        if (v === '.' || v === '..') return 'Такое имя занято системой';
+        return null;
+      };
+
+      input.addEventListener('keydown', (event) => {
+        // Останавливаем всплытие: иначе стрелки и Enter уйдут в дерево и
+        // переместят выделение вместо ввода.
+        event.stopPropagation();
+
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          finish(null);
+          return;
+        }
+        if (event.key !== 'Enter') {
+          error.hidden = true;
+          return;
+        }
+
+        event.preventDefault();
+        const reason = validate(input.value);
+        if (reason) {
+          error.textContent = reason;
+          error.hidden = false;
+          return;
+        }
+        finish(input.value.trim());
+      });
+
+      // Уход фокуса — отмена: иначе поле осталось бы висеть в дереве.
+      input.addEventListener('blur', () => {
+        // Дать шанс `keydown` обработать Enter раньше `blur`.
+        setTimeout(() => finish(null), 120);
+      });
+
+      input.focus();
+    });
+  }
+
   /** @param {string} path */
-  async renameEntry(path) {
-    const oldName = baseName(path);
+  async renameEntry(path) {    const oldName = baseName(path);
     const name = await this.#ctx.ui.prompt('Новое имя:', {
       title: 'Переименовать',
       value: oldName,
@@ -1060,6 +1189,25 @@ class ExplorerTree {
     const scroll = this.#container.scrollTop;
     await this.#render();
     this.#container.scrollTop = scroll;
+  }
+
+  /**
+   * Найти узел дерева по пути.
+   *
+   * Нужен для операций, адресованных папке (создание файла внутри неё):
+   * `renderIfExpanded` и контейнер детей живут в узле, а не в дереве.
+   *
+   * @param {string} path
+   * @returns {ExplorerNode | null}
+   */
+  #nodeAt(path) {
+    for (const child of [...this.#container.children]) {
+      const node = /** @type {any} */ (child)._node;
+      if (node?.path === path) return node;
+      const deeper = node?.findByPath?.(path);
+      if (deeper) return deeper;
+    }
+    return null;
   }
 
   /** Клавиатурная навигация по дереву. */
@@ -1245,10 +1393,10 @@ class ExplorerTree {
   /** @param {string | null} path */
   #setHeader(path) {
     if (path) {
-      this.#header.textContent = baseName(path);
+      this.#headerLabel.textContent = baseName(path);
       this.#header.title = path;
     } else {
-      this.#header.textContent = 'Explorer';
+      this.#headerLabel.textContent = 'Explorer';
       this.#header.title = 'Проект не открыт';
     }
   }
@@ -1287,9 +1435,40 @@ export async function activate(ctx) {
   ctx.subscriptions.add(slot);
   slot.element.replaceChildren();
 
+  // Шапка: подпись проекта и кнопки действий.
+  //
+  // Кнопка «+» нужна именно потому, что ПКМ — неочевидный жест: в пустой
+  // папке не на что нажать, и создать файл было нечем вообще. Кнопка видна
+  // всегда, работает и без проекта (тогда предлагает открыть папку).
   const header = document.createElement('div');
   header.className = 'explorer-header';
-  header.textContent = 'Explorer';
+
+  const headerLabel = document.createElement('span');
+  headerLabel.className = 'explorer-header-label';
+  headerLabel.textContent = 'Explorer';
+  header.appendChild(headerLabel);
+
+  const headerActions = document.createElement('div');
+  headerActions.className = 'explorer-header-actions';
+
+  /** @param {string} label @param {string} title @param {string} action */
+  const headerButton = (label, title, action) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'explorer-header-btn';
+    btn.textContent = label;
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    btn.dataset.action = action;
+    return btn;
+  };
+
+  const newFileBtn = headerButton('+', 'Новый файл (Ctrl+N)', 'new-file');
+  const newFolderBtn = headerButton('⊞', 'Новая папка', 'new-folder');
+  const refreshBtn = headerButton('⟳', 'Обновить (F5)', 'refresh');
+  headerActions.append(newFileBtn, newFolderBtn, refreshBtn);
+  header.appendChild(headerActions);
+
   slot.element.appendChild(header);
 
   const filterWrap = document.createElement('div');
@@ -1307,9 +1486,33 @@ export async function activate(ctx) {
   container.tabIndex = 0;
   slot.element.appendChild(container);
 
-  const tree = new ExplorerTree(ctx, fs, fsTools, { header, container, filter: filterInput });
+  const tree = new ExplorerTree(ctx, fs, fsTools, {
+    header,
+    headerLabel,
+    container,
+    filter: filterInput,
+  });
   ctx.subscriptions.add({ dispose: () => tree.dispose() });
   ctx.subscriptions.add({ dispose: () => tree.menu.dispose() });
+
+  headerActions.addEventListener('click', (event) => {
+    const target = /** @type {HTMLElement} */ (event.target);
+    const action = target.closest('[data-action]')?.getAttribute('data-action');
+    if (!action) return;
+
+    if (action === 'refresh') {
+      void tree.refreshAll();
+      return;
+    }
+    // Без открытого проекта создавать некуда: предлагаем открыть папку,
+    // а не молча ничего не делать.
+    const root = tree.rootPath;
+    if (!root) {
+      void ctx.commands.execute('menubar.file.openProject');
+      return;
+    }
+    void tree.createEntry(root, action === 'new-folder' ? 'dir' : 'file');
+  });
 
   filterInput.addEventListener('input', () => tree.setFilter(filterInput.value));
   filterInput.addEventListener('keydown', (e) => {
@@ -1332,8 +1535,14 @@ export async function activate(ctx) {
   });
 
   // ПКМ по пустому месту — меню уровня проекта.
+  //
+  // Проверяем не «цель — сам контейнер», а «цель не внутри строки дерева».
+  // В пустом проекте контейнер не пуст: в нём лежит заглушка «Папка пуста»,
+  // и ПКМ попадал в неё — меню не открывалось вообще, а создать файл было
+  // нечем. Именно так пустая папка превращалась в тупик.
   container.addEventListener('contextmenu', (e) => {
-    if (e.target !== container) return;
+    const target = /** @type {HTMLElement | null} */ (e.target);
+    if (target?.closest('.explorer-row')) return;
     e.preventDefault();
     const root = tree.rootPath;
     if (!root) return;
@@ -1453,6 +1662,48 @@ export async function activate(ctx) {
   ctx.subscriptions.add(
     ctx.commands.register('explorer.clearRecent', () => tree.clearRecent(), 'Очистить историю проектов'),
   );
+
+  // Создание файла и папки из палитры и с клавиатуры. В пустом проекте это
+  // единственный быстрый способ начать работу: ПКМ по пустому месту — жест,
+  // о котором не догадываются.
+  ctx.subscriptions.add(
+    ctx.commands.register(
+      'explorer.newFile',
+      /**
+       * @param {{ path?: string } | undefined} args
+       */
+      (args) => {
+        const parent = args?.path ?? tree.rootPath;
+        if (!parent) return false;
+        void tree.createEntry(parent, 'file');
+        return true;
+      },
+      'Новый файл',
+    ),
+  );
+  ctx.subscriptions.add(
+    ctx.commands.register(
+      'explorer.newFolder',
+      /**
+       * @param {{ path?: string } | undefined} args
+       */
+      (args) => {
+        const parent = args?.path ?? tree.rootPath;
+        if (!parent) return false;
+        void tree.createEntry(parent, 'dir');
+        return true;
+      },
+      'Новая папка',
+    ),
+  );
+
+  // `Ctrl+N` — привычное сочетание для «новый файл». Регистрируем только
+  // если оно свободно: другой плагин мог занять его раньше.
+  if (!ctx.keybindings.isTaken('Ctrl+N')) {
+    ctx.subscriptions.add(
+      ctx.keybindings.register('Ctrl+N', 'explorer.newFile', { priority: 5 }),
+    );
+  }
 
   // --- публичный API: чужие пункты контекстного меню ----------------------
 

@@ -84,7 +84,7 @@ npm run check          # lint + типы ядра + типы плагинов + 
 npm test               # тесты плагинов + тесты бэкенда
 npm run plugins:check  # только типы плагинов (checkJs + strict)
 npm run test:plugins   # только тесты плагинов и интеграция (250)
-npm run test:browser   # загрузчик и плагины в настоящем браузере (73 проверки)
+npm run test:browser   # загрузчик и плагины в настоящем браузере (82 проверки)
 ```
 
 ## Лицензия

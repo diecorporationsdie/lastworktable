@@ -1,16 +1,120 @@
 /* ===== Заголовок и фильтр ===== */
 
 .explorer-header {
-  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--ide-fg-muted);
   border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+/* Подпись проекта занимает место, кнопки прижаты вправо. */
+.explorer-header-label {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.explorer-header-actions {
+  display: flex;
+  gap: 2px;
   flex-shrink: 0;
+}
+
+/*
+ * Кнопки шапки: «+», «⊞», «⟳».
+ *
+ * Кнопка «+» — главный способ создать файл в пустом проекте: ПКМ по пустому
+ * месту неочевиден, а до этой кнопки дотягивается любой.
+ */
+.explorer-header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ide-radius);
+  background: transparent;
+  color: var(--ide-fg-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.explorer-header-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ide-fg);
+}
+
+.explorer-header-btn:focus-visible {
+  outline: 1px solid var(--ide-accent);
+  outline-offset: -1px;
+}
+
+/* Первая кнопка — «новый файл»: делаем её заметнее остальных. */
+.explorer-header-btn[data-action='new-file'] {
+  color: var(--ide-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.explorer-header-btn[data-action='new-file']:hover {
+  background: var(--ide-accent);
+  color: #fff;
+}
+
+/* ===== Ввод имени прямо в дереве ===== */
+
+/*
+ * Строка с полем ввода вместо модалки: видно, в какую папку попадёт файл,
+ * и дерево не закрывается.
+ */
+.explorer-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+}
+
+.explorer-inline-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--ide-accent);
+  border-radius: var(--ide-radius);
+  background: var(--ide-bg);
+  color: var(--ide-fg);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.explorer-inline-input::placeholder {
+  color: var(--ide-fg-muted);
+  opacity: 0.7;
+}
+
+/* Причина отказа видна рядом с полем, а не в уведомлении поверх окна. */
+.explorer-inline-error {
+  padding: 0 8px 4px 28px;
+  color: #f48771;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.explorer-inline-error[hidden] {
+  display: none;
 }
 
 .explorer-filter {

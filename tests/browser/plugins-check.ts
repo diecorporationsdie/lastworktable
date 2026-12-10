@@ -55,34 +55,65 @@ function record(name: string, ok: boolean, detail?: string): void {
   checks.push({ name, ok, detail });
 }
 
-/**
- * Экранирование текста для отчёта.
- *
- * `detail` может содержать HTML: например, образец подсветки. Без
- * экранирования он ломает разметку списка — отчёт обрывался на середине.
- */
-function esc(value: unknown): string {
-  return String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
-  );
-}
-
 function render(): void {
   const passed = checks.filter((c) => c.ok).length;
-  results.innerHTML = `
-    <h1>${passed === checks.length ? '✓' : '✗'} Плагины в браузере: ${passed}/${checks.length}</h1>
-    <ul>
-      ${checks
-        .map(
-          (c) =>
-            `<li class="${c.ok ? 'ok' : 'fail'}">${c.ok ? '✓' : '✗'} ${esc(c.name)}${
-              c.detail ? ` — <span class="detail">${esc(c.detail)}</span>` : ''
-            }</li>`,
-        )
-        .join('')}
-    </ul>
-  `;
+
+  /*
+   * Убрать интерфейс плагинов перед показом отчёта.
+   *
+   * Проверки монтируют в `document.body` настоящие слоты: проводник, превью,
+   * редактор. Они остаются в разметке после прогона и перекрывают отчёт —
+   * на скриншоте был виден чужой интерфейс вместо списка проверок.
+   */
+  for (const child of [...document.body.children]) {
+    if (child.id !== 'results') child.remove();
+  }
+
+  /*
+   * Снять ограничение высоты окна.
+   *
+   * `base.css` (плагины внедряют его в рантайме, то есть ПОЗЖЕ стилей этой
+   * страницы) ставит `html, body { height: 100%; overflow: hidden }` — в IDE
+   * прокручиваются панели, а не окно. На странице проверок это обрезало
+   * отчёт: из 73 строк было видно 20, и полностраничный скриншот показывал
+   * ровно первый экран.
+   *
+   * Инлайн-стиль с `!important` перебивает таблицу стилей без `!important`,
+   * поэтому правило `base.css` здесь проигрывает.
+   */
+  document.documentElement.style.setProperty('height', 'auto', 'important');
+  document.body.style.setProperty('height', 'auto', 'important');
+  document.body.style.setProperty('overflow', 'visible', 'important');
+
+  /*
+   * Отчёт собирается DOM-узлами, а не строкой `innerHTML`.
+   *
+   * Через `innerHTML` одна из проверок могла испортить разметку своим
+   * `detail`. `textContent` экранирует всё сам, и такой класс ошибок
+   * исчезает.
+   */
+  results.replaceChildren();
+  results.style.setProperty('position', 'static', 'important');
+  results.style.setProperty('overflow', 'visible', 'important');
+
+  const heading = document.createElement('h1');
+  heading.textContent = `${passed === checks.length ? '✓' : '✗'} Плагины в браузере: ${passed}/${checks.length}`;
+  results.appendChild(heading);
+
+  const list = document.createElement('ul');
+  for (const check of checks) {
+    const item = document.createElement('li');
+    item.className = check.ok ? 'ok' : 'fail';
+    item.textContent = `${check.ok ? '✓' : '✗'} ${check.name}`;
+    if (check.detail) {
+      const detail = document.createElement('span');
+      detail.className = 'detail';
+      detail.textContent = ` — ${check.detail}`;
+      item.appendChild(detail);
+    }
+    list.appendChild(item);
+  }
+  results.appendChild(list);
 }
 
 /** Простое хранилище в памяти: как `ctx.storage`, но без Tauri. */
@@ -777,6 +808,110 @@ async function run(): Promise<void> {
     );
   } catch (error) {
     record('превью: вкладка создана', false, String(error));
+  }
+
+  // --- Проводник: пустой проект -------------------------------------------
+  //
+  // Главная регрессия: в пустой папке нечем создать файл. ПКМ не открывал
+  // меню (обработчик сравнивал `e.target` с контейнером, а там лежала
+  // заглушка «Папка пуста»), поэтому проверяем и меню, и кнопку «+».
+
+  try {
+    const created: string[] = [];
+    const explorerCtx = await loadPlugin(
+      'explorer',
+      {
+        'core.fs': {
+          async stat() {
+            return { isFile: false, isDir: true };
+          },
+          async readDir() {
+            // Пустая папка: ни одного файла.
+            return [];
+          },
+          async writeFile(/** @type {string} */ path: string) {
+            created.push(path);
+            return { isFile: true, isDir: false, size: 0, mtime: 1 };
+          },
+          async mkdir() {},
+          async exists() {
+            return false;
+          },
+        },
+        'fs.tools': { watch: async () => ({ dispose() {} }) },
+      },
+      undefined,
+      makeCapabilities(),
+    );
+
+    await explorerCtx.commands.execute('explorer.openProject', { path: 'C:\\empty' });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const treeEl = document.querySelector<HTMLElement>('.explorer-tree');
+    record('проводник: дерево отрисовано', Boolean(treeEl));
+
+    // Кнопка «+» в шапке: главный способ начать работу в пустом проекте.
+    const newFileBtn = document.querySelector<HTMLElement>(
+      '.explorer-header-btn[data-action="new-file"]',
+    );
+    record('проводник: кнопка «+» есть', Boolean(newFileBtn));
+    record(
+      'проводник: кнопка «+» видима',
+      Boolean(newFileBtn && newFileBtn.getBoundingClientRect().width > 0),
+      newFileBtn ? `${Math.round(newFileBtn.getBoundingClientRect().width)}px` : 'нет',
+    );
+
+    // Клик по «+» открывает поле ввода прямо в дереве, а не модалку.
+    newFileBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const inlineInput = document.querySelector<HTMLInputElement>('.explorer-inline-input');
+    record('проводник: поле ввода имени появилось', Boolean(inlineInput));
+    record(
+      'проводник: поле получило фокус',
+      document.activeElement === inlineInput,
+      document.activeElement?.className ?? 'ничего',
+    );
+    record(
+      'проводник: имя вводится не в модалке',
+      // Проверяем вложенность поля, а не отсутствие `.ide-modal-backdrop` в
+      // документе: модалка менеджера плагинов с предыдущих проверок всё ещё
+      // висит в DOM, и глобальная проверка ловила бы её.
+      Boolean(inlineInput) && inlineInput?.closest('.ide-modal-backdrop') === null,
+      'поле ввода живёт в дереве',
+    );
+
+    // Ввод имени и Enter создают файл.
+    if (inlineInput) {
+      inlineInput.value = 'main.ts';
+      inlineInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    record(
+      'проводник: файл создан',
+      created.some((p) => p.endsWith('main.ts')),
+      created.join(', ') || 'ничего не создано',
+    );
+
+    // ПКМ по пустому месту открывает меню проекта, а не меню браузера.
+    const tree2 = document.querySelector<HTMLElement>('.explorer-tree');
+    if (tree2) {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 40,
+      });
+      tree2.dispatchEvent(event);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      record('проводник: ПКМ по пустому месту отменяет меню браузера', event.defaultPrevented);
+      record(
+        'проводник: ПКМ открывает меню проекта',
+        Boolean(document.querySelector('.explorer-menu')),
+      );
+    }
+  } catch (error) {
+    record('проводник: пустой проект', false, String(error));
   }
 
   // --- Снег --------------------------------------------------------------

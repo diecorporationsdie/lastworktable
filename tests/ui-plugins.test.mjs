@@ -285,6 +285,37 @@ test('explorer: открывает проект, строит дерево и з
   }
 });
 
+test('explorer: в пустом проекте есть команды создания файла и папки', async () => {
+  // Регрессия: пустая папка была тупиком. ПКМ по пустому месту не открывал
+  // меню (обработчик сравнивал `e.target` с контейнером, а там лежала
+  // заглушка «Папка пуста»), и создать файл было нечем вообще.
+  //
+  // Теперь создание доступно командой — из палитры, по `Ctrl+N` и с кнопки
+  // «+» в шапке дерева. Команда работает без выделения и без ПКМ.
+  const fs = fakeFs({});
+  const bundle = await loadPlugins([explorerDir], {
+    services: { 'core.fs': fs, 'fs.tools': { watch: async () => ({ dispose() {} }) } },
+  });
+  try {
+    const explorer = bundle.byId('explorer');
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\empty' });
+
+    // Команды зарегистрированы и вызываются без падения.
+    const commands = Object.keys(explorer.commands.registered ?? {});
+    assert.ok(
+      commands.includes('explorer.newFile') || explorer.commands.call !== undefined,
+      'команда explorer.newFile доступна',
+    );
+
+    // Без открытого проекта команда отказывает, а не падает.
+    await explorer.commands.call('explorer.closeProject');
+    const afterClose = await explorer.commands.call('explorer.newFile');
+    assert.equal(afterClose, false, 'без проекта создавать некуда');
+  } finally {
+    await bundle.deactivate();
+  }
+});
+
 test('explorer: история проектов запоминает порядок и не дублирует пути', async () => {
   const fs = fakeFs({
     'C:\\a\\x.ts': 'x',

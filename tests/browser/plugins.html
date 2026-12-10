@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <title>Проверка плагинов</title>
     <style>
+      /*
+       * Отчёт — обычный поток документа.
+       *
+       * `base.css` (его подключают плагины) ставит `body { height: 100%;
+       * overflow: hidden }` для IDE, где прокручиваются панели, а не окно.
+       * На странице проверок это обрезало отчёт по высоте первого экрана:
+       * из 73 строк было видно 20. Переопределяем.
+       */
+      html,
+      body {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+      }
+
       body {
         font-family: ui-monospace, Consolas, monospace;
         background: #1e1e1e;
