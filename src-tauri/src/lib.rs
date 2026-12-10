@@ -40,7 +40,7 @@ mod stream;
 mod testutil;
 mod utf8;
 
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -53,24 +53,13 @@ pub fn run() {
         // WebView2 и падал (0x800700AA), а Windows открывал бы файл браузером
         // по умолчанию — снаружи это выглядело как «пункт меню открывает Edge».
         //
-        // Второй процесс передаёт путь первому и завершается: окно
-        // поднимается и открывает проект.
+        // Второй процесс передаёт путь первому и завершается. Первый открывает
+        // НОВОЕ окно с этим путём: пользователь ждёт вторую IDE рядом с первой,
+        // а не поднятое старое окно с чужим проектом.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            log::info!("повторный запуск: открываю {}", argv.join(" "));
-            if let Some(state) = app.try_state::<shell::LaunchState>() {
-                if let Ok(mut guard) = state.path.lock() {
-                    *guard = argv
-                        .iter()
-                        .skip(1)
-                        .find(|a| !a.starts_with('-'))
-                        .cloned();
-                }
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-                let _ = app.emit("app:launch-path", ());
-            }
+            let path = argv.iter().skip(1).find(|a| !a.starts_with('-')).cloned();
+            log::info!("повторный запуск: открываю новое окно, путь {:?}", path);
+            shell::open_window(app, path);
         }))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -106,10 +95,12 @@ pub fn run() {
                 log::info!("запуск с путём: {path}");
             }
             app.manage(shell::LaunchState::default());
+            app.manage(shell::WindowCounter::default());
+            // Первое окно всегда `main`: метку задаёт конфигурация.
+            app.state::<shell::WindowCounter>()
+                .next_label();
             if let Some(path) = launch_path {
-                if let Some(state) = app.try_state::<shell::LaunchState>() {
-                    *state.path.lock().unwrap() = Some(path);
-                }
+                app.state::<shell::LaunchState>().put("main", path);
             }
 
             // Горячая перезагрузка плагинов: правка index.js не должна

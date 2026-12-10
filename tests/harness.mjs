@@ -647,6 +647,8 @@ export class FakeIo {
 export class FakeCapabilities {
   #providers = new Map();
   #waiters = new Set();
+  /** Подписчики `onChange`: уведомляются при появлении и снятии провайдера. */
+  #changeListeners = new Set();
 
   provide(pluginId, capabilityId, api) {
     const key = `${pluginId}:${capabilityId}`;
@@ -659,6 +661,9 @@ export class FakeCapabilities {
         this.#waiters.delete(waiter);
         waiter.resolve(this.#handle(key));
       }
+    }
+    for (const listener of [...this.#changeListeners]) {
+      listener({ type: 'provided', pluginId, capabilityId, version: '1.0.0' });
     }
     return { code: 200 };
   }
@@ -712,8 +717,16 @@ export class FakeCapabilities {
     });
   }
 
-  onChange() {
-    return toDisposable(() => {});
+  /**
+   * Подписка на появление/исчезновение провайдеров.
+   *
+   * Нужна плагинам, которые не ждут capability блокирующе, а добавляют пункт
+   * меню, когда провайдер появится (учебник, превью Markdown, картинки).
+   * Пустышка здесь означала бы, что такие плагины в тестах не работают.
+   */
+  onChange(listener) {
+    this.#changeListeners.add(listener);
+    return toDisposable(() => this.#changeListeners.delete(listener));
   }
 
   inject() {

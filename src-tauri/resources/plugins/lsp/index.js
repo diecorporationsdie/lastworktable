@@ -80,7 +80,6 @@ export async function activate(ctx) {
 
   /** @type {any} */
   const fs = await ctx.services.get('core.fs');
-  const editorHandle = await ctx.capabilities.waitFor('editor.api', { timeoutMs: 10000 });
 
   /** @type {Map<string, LanguageServer>} */
   const servers = new Map();
@@ -261,7 +260,16 @@ export async function activate(ctx) {
 
   // --- связь с редактором --------------------------------------------------
 
-  if (editorHandle) {
+  /**
+   * Подключиться к редактору, когда он появится.
+   *
+   * Ожидание не блокирует активацию: `editor` может стартовать позже, а
+   * `waitFor` внутри `activate()` держал бы очередь запуска до таймаута.
+   * LSP без редактора работоспособен — просто без автодополнения.
+   *
+   * @param {any} editorHandle
+   */
+  function connectEditor(editorHandle) {
     /** @type {EditorApi} */
     const editor = /** @type {any} */ (editorHandle.api);
     ctx.log.info(`editor.api найден (${editorHandle.pluginId}@${editorHandle.version})`);
@@ -330,9 +338,29 @@ export async function activate(ctx) {
         servers.get(doc.languageId)?.didClose(args.path);
       }),
     );
-  } else {
-    ctx.log.warn('editor.api не найден: LSP работает без автодополнения');
   }
+
+  // Редактор мог уже быть — тогда подключаемся сразу; иначе ждём появления
+  // в фоне и не задерживаем запуск IDE.
+  void ctx.capabilities
+    .find('editor.api')
+    .then((handle) => {
+      if (handle) {
+        connectEditor(handle);
+        return;
+      }
+      void ctx.capabilities
+        .waitFor('editor.api', { timeoutMs: 0 })
+        .then((later) => {
+          if (later) connectEditor(later);
+        })
+        .catch((error) => {
+          ctx.log.warn('редактор не подключился', error);
+        });
+    })
+    .catch((error) => {
+      ctx.log.warn('editor.api недоступен: LSP работает без автодополнения', error);
+    });
 
   /**
    * Зарегистрировать открытый документ и запустить сервер.

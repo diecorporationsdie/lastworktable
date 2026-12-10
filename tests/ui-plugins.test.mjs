@@ -285,6 +285,79 @@ test('explorer: открывает проект, строит дерево и з
   }
 });
 
+test('explorer: история проектов запоминает порядок и не дублирует пути', async () => {
+  const fs = fakeFs({
+    'C:\\a\\x.ts': 'x',
+    'C:\\b\\x.ts': 'x',
+    'C:\\c\\x.ts': 'x',
+  });
+  const bundle = await loadPlugins([explorerDir], {
+    services: { 'core.fs': fs, 'fs.tools': { watch: async () => ({ dispose() {} }) } },
+  });
+  try {
+    const explorer = bundle.byId('explorer');
+
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\a' });
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\b' });
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\c' });
+
+    let recent = await explorer.commands.call('explorer.recent');
+    assert.deepEqual(recent, ['C:\\c', 'C:\\b', 'C:\\a'], 'свежие первыми');
+
+    // Повторное открытие переносит проект в начало, а не добавляет дубль.
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\a' });
+    recent = await explorer.commands.call('explorer.recent');
+    assert.deepEqual(recent, ['C:\\a', 'C:\\c', 'C:\\b'], 'без дубликатов');
+  } finally {
+    await bundle.deactivate();
+  }
+});
+
+test('explorer: история проектов очищается', async () => {
+  const fs = fakeFs({ 'C:\\a\\x.ts': 'x' });
+  const bundle = await loadPlugins([explorerDir], {
+    services: { 'core.fs': fs, 'fs.tools': { watch: async () => ({ dispose() {} }) } },
+  });
+  try {
+    const explorer = bundle.byId('explorer');
+    await explorer.commands.call('explorer.openProject', { path: 'C:\\a' });
+
+    await explorer.commands.call('explorer.clearRecent');
+
+    const recent = await explorer.commands.call('explorer.recent');
+    assert.deepEqual(recent, [], 'история пуста');
+  } finally {
+    await bundle.deactivate();
+  }
+});
+
+test('explorer: история не растёт бесконечно', async () => {
+  // Открываем больше проектов, чем помещается в историю: список должен
+  // ограничиваться, иначе меню «Недавние» превратится в свалку.
+  const files = {};
+  const paths = [];
+  for (let i = 0; i < 15; i++) {
+    const p = `C:\\p${i}`;
+    paths.push(p);
+    files[`${p}\\x.ts`] = 'x';
+  }
+
+  const fs = fakeFs(files);
+  const bundle = await loadPlugins([explorerDir], {
+    services: { 'core.fs': fs, 'fs.tools': { watch: async () => ({ dispose() {} }) } },
+  });
+  try {
+    const explorer = bundle.byId('explorer');
+    for (const p of paths) await explorer.commands.call('explorer.openProject', { path: p });
+
+    const recent = await explorer.commands.call('explorer.recent');
+    assert.equal(recent.length, 10, `в истории ${recent.length}, ожидалось 10`);
+    assert.equal(recent[0], 'C:\\p14', 'последний открытый — первым');
+  } finally {
+    await bundle.deactivate();
+  }
+});
+
 test('explorer: работает без сервиса наблюдения за файлами', async () => {
   // Регрессия: `watch` живёт в `fs.tools`, а не в `core.fs`. Когда вызов шёл
   // в `core.fs`, проводник падал с «this[#fs].watch is not a function», а

@@ -95,6 +95,33 @@
   flex-shrink: 0;
 }
 
+/*
+ * Вложенное меню.
+ *
+ * Отдельный узел в `document.body`, а не внутри родительского списка: иначе
+ * он обрезался бы по границам выпадающего меню. Позицию считает код
+ * (`#attachSubmenu`), здесь — только вид.
+ */
+.menubar-submenu {
+  z-index: 9001;
+}
+
+/*
+ * Длинные пути в истории проектов.
+ *
+ * Путь показывается целиком (по имени папки проекты не различить), поэтому
+ * строка может быть шире меню. Обрезаем многоточием, но оставляем полный
+ * путь в подсказке.
+ */
+.menubar-submenu .menubar-item-label {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
 .menubar-separator {
   height: 1px;
   margin: 4px 0;

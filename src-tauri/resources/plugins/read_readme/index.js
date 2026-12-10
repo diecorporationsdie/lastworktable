@@ -218,25 +218,26 @@ export async function activate(ctx) {
   // `optional: true` в манифесте: без проводника плагин бесполезен, но и
   // падать из-за его отсутствия не должен — команду можно вызвать вручную.
   //
-  // Ждать обязательно, а не только `find`: необязательные зависимости не
-  // участвуют в сортировке активации, и плагин легко стартует раньше
-  // проводника. Без ожидания пункт меню просто не появился бы.
-  const explorer = await ctx.capabilities.waitFor('explorer.api', { timeoutMs: 1500 });
+  // Ждать нельзя блокирующе: необязательные зависимости не участвуют в
+  // сортировке активации, и плагин легко стартует раньше проводника. Раньше
+  // здесь стоял `waitFor` на 1.5 с — и столько же держалась очередь запуска.
+  // Теперь подписка на появление: пункт добавится, когда проводник придёт.
+  ctx.subscriptions.add(
+    ctx.capabilities.onChange((change) => {
+      if (change.type === 'provided' && change.capabilityId === 'explorer.api') {
+        attachMenuItem();
+      }
+    }),
+  );
 
-  if (explorer) {
-    attachMenuItem();
-  } else {
-    // Проводник может включиться позже (горячая перезагрузка, установка на
-    // ходу) — тогда пункт обязан появиться без перезапуска IDE.
-    ctx.subscriptions.add(
-      ctx.capabilities.onChange((change) => {
-        if (change.type === 'provided' && change.capabilityId === 'explorer.api') {
-          attachMenuItem();
-        }
-      }),
-    );
-    ctx.log.warn('проводник не найден: пункт меню появится, когда он активируется');
-  }
+  void ctx.capabilities
+    .find('explorer.api')
+    .then((handle) => {
+      if (handle) attachMenuItem();
+    })
+    .catch((error) => {
+      ctx.log.warn('проводник недоступен: пункт меню не добавлен', error);
+    });
 
   // --- Команды ------------------------------------------------------------
 

@@ -285,16 +285,43 @@ test('read_readme: пункт меню показывается только д�
 
 test('read_readme: без проводника плагин активируется и не падает', async () => {
   // `explorer.api` объявлен необязательным: плагин должен жить и без него.
+  //
+  // Блокирующего ожидания больше нет: раньше здесь был `waitFor` на 1.5 с,
+  // и столько же держалась очередь запуска IDE. Теперь плагин готов сразу,
+  // а пункт меню добавится, когда проводник появится.
   const plugin = await loadPlugin(join(plugins, 'read_readme'), {
     services: { 'core.fs': fakeFs({}) },
   });
   await plugin.activate();
 
-  const warnings = plugin.log.entries.filter((e) => e.level === 'warn');
-  assert.ok(
-    warnings.some((w) => w.message.includes('проводник')),
-    'причина видна в логе',
-  );
+  const handle = await plugin.capabilities.find('explorer.api');
+  assert.equal(handle, null, 'проводника действительно нет');
+
+  await plugin.deactivate();
+});
+
+test('read_readme: пункт меню добавляется, когда проводник появляется позже', async () => {
+  const plugin = await loadPlugin(join(plugins, 'read_readme'), {
+    services: { 'core.fs': fakeFs({}) },
+  });
+  await plugin.activate();
+
+  // Проводник публикуется ПОСЛЕ активации превью — как в реальной IDE.
+  const items = [];
+  await plugin.capabilities.provide('explorer', 'explorer.api', {
+    addMenuItem(/** @type {any} */ spec) {
+      items.push(spec);
+      return { dispose() {} };
+    },
+    addOpenHandler() {
+      return { dispose() {} };
+    },
+    rootPath: () => null,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert.equal(items.length, 1, 'пункт добавлен после появления проводника');
+  assert.equal(items[0].label, 'Открыть превью');
 
   await plugin.deactivate();
 });

@@ -120,14 +120,41 @@ test('учебник: пункт «Помощь → Учебник» добав�
 
 test('учебник: без меню плагин активируется и не падает', async () => {
   // `menu.api` необязателен: учебник должен жить и без верхнего меню.
+  //
+  // Плагин больше НЕ ждёт меню блокирующе: ожидание внутри `activate()`
+  // держало очередь запуска до истечения таймаута. Теперь пункт добавляется,
+  // когда меню появится, — и предупреждения в логе нет, потому что это
+  // нормальная ситуация, а не проблема.
   const { plugin } = await loadWiki();
   await plugin.activate();
 
-  const warnings = plugin.log.entries.filter((e) => e.level === 'warn');
-  assert.ok(
-    warnings.some((w) => w.message.includes('меню')),
-    'причина видна в логе',
-  );
+  // Активация прошла — плагин работоспособен без меню.
+  const handle = await plugin.capabilities.find('menu.api');
+  assert.equal(handle, null, 'меню действительно нет');
+
+  await plugin.deactivate();
+});
+
+test('учебник: пункт меню добавляется, когда меню появляется позже', async () => {
+  const { plugin } = await loadWiki();
+  await plugin.activate();
+
+  // Меню публикуется ПОСЛЕ активации учебника — как в реальной IDE, где
+  // `menubar` может стартовать позже.
+  const items = [];
+  await plugin.capabilities.provide('menu', 'menu.api', {
+    addItem(/** @type {string} */ label, /** @type {any} */ item) {
+      items.push({ label, item });
+      return true;
+    },
+  });
+
+  // Дать отработать подписке на появление capability.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert.equal(items.length, 1, 'пункт добавлен после появления меню');
+  assert.equal(items[0].label, 'Помощь');
+  assert.equal(items[0].item.command, 'wiki.open');
 
   await plugin.deactivate();
 });

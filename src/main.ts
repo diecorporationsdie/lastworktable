@@ -15,7 +15,7 @@ import {
 import { CoreEnvironment, isTauri } from './core/env';
 import { KeybindingService } from './core/keybindings';
 import { LogService } from './core/log';
-import { LayoutManager, DomUiHost, DomTheme, SplashScreen } from './core/ui';
+import { LayoutManager, DomUiHost, DomTheme, SplashScreen, disableNativeContextMenu } from './core/ui';
 import {
   CapabilityRegistry,
   FilesystemPluginSource,
@@ -205,6 +205,12 @@ async function bootstrap(root: HTMLElement): Promise<void> {
   };
   window.addEventListener('keydown', onKeyDown, true);
 
+  // Меню WebView2 («Обновить», «Печать», «Просмотр кода») в IDE не нужно:
+  // «Обновить» перезагружает приложение и теряет несохранённые вкладки.
+  // Отключаем сразу, до активации плагинов, — иначе оно успевает показаться
+  // при первом клике правой кнопкой.
+  const restoreContextMenu = disableNativeContextMenu();
+
   // Логи бэкенда (release-сборка без консоли) — в общий лог.
   let unlistenLog: (() => void) | null = null;
   if (isTauri()) {
@@ -333,6 +339,7 @@ async function bootstrap(root: HTMLElement): Promise<void> {
 
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('keydown', onKeyDown, true);
+    restoreContextMenu();
     unlistenLog?.();
     unlistenPlugins?.();
     unlistenPluginsJs?.dispose();

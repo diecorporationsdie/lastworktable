@@ -133,7 +133,7 @@ cargo clippy --all-targets
 ## Тесты плагинов
 
 ```bash
-npm run test:plugins        # 268 тестов
+npm run test:plugins        # 288 тестов
 npm run test:browser        # 73 проверки в настоящем браузере (9 загрузчик + 64 плагины)
 ```
 

@@ -23,6 +23,7 @@
 
 use crate::error::{AppError, AppResult};
 use serde::Serialize;
+use tauri::Manager;
 
 /// Пункт меню на папке.
 const DIR_KEY: &str = r"Software\Classes\Directory\shell\LAST_WORK_TABLE";
@@ -262,26 +263,111 @@ pub fn path_from_args() -> Option<String> {
 }
 
 /// Состояние запуска: путь, с которым открылось приложение.
+///
+/// Путь хранится по метке окна: у каждого окна свой проект. Без этого второе
+/// окно забирало бы путь первого и открывало чужой проект.
 #[derive(Default)]
 pub struct LaunchState {
-    /// Путь из командной строки. `pub`, потому что выставляется в `lib.rs`
-    /// до того, как состояние заберут.
-    pub path: std::sync::Mutex<Option<String>>,
+    /// Путь из командной строки по метке окна.
+    ///
+    /// `pub`, потому что выставляется в `lib.rs` до того, как состояние заберут.
+    pub paths: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }
 
 impl LaunchState {
-    /// Забрать путь (однократно).
-    pub fn take(&self) -> Option<String> {
-        self.path.lock().ok().and_then(|mut guard| guard.take())
+    /// Положить путь для окна с этой меткой.
+    pub fn put(&self, label: &str, path: String) {
+        if let Ok(mut guard) = self.paths.lock() {
+            guard.insert(label.to_string(), path);
+        }
+    }
+
+    /// Забрать путь конкретного окна (однократно).
+    pub fn take(&self, label: &str) -> Option<String> {
+        self.paths.lock().ok().and_then(|mut guard| guard.remove(label))
     }
 }
 
-/// Путь, с которым запущена IDE (для «Открыть в LAST WORK TABLE»).
+/// Путь, с которым запущено окно (для «Открыть в LAST WORK TABLE»).
 ///
-/// Возвращает `null`, если приложение запущено без аргумента.
+/// Возвращает `null`, если окно открыто без аргумента.
 #[tauri::command]
-pub fn shell_launch_path(state: tauri::State<'_, LaunchState>) -> Option<String> {
-    state.take()
+pub fn shell_launch_path(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, LaunchState>,
+) -> Option<String> {
+    state.take(window.label())
+}
+
+/// Открыть новое окно IDE, по возможности с проектом.
+///
+/// Зачем отдельное окно, а не фокус на существующем: пользователь запускает
+/// «Открыть в LAST WORK TABLE» на другом проекте и ждёт вторую IDE. Поднять
+/// старое окно значило бы подменить проект в нём — и потерять открытые
+/// вкладки первого.
+///
+/// Окно создаётся по образцу `main` из конфигурации: те же размеры,
+/// `decorations: false` (у IDE свой заголовок) и та же страница. Метка —
+/// `main-2`, `main-3`…: на `main` завязаны восстановление раскладки и
+/// заголовок окна, и переиспользовать её для второго окна нельзя.
+pub fn open_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>, path: Option<String>) {
+    let counter = app.state::<WindowCounter>();
+    let label = counter.next_label();
+
+    // Путь кладём ДО создания окна: страница при загрузке сразу спросит его
+    // командой `shell_launch_path`, и окно должно успеть получить свой проект.
+    if let Some(value) = path.clone() {
+        app.state::<LaunchState>().put(&label, value);
+    }
+
+    let url = tauri::WebviewUrl::App("index.html".into());
+    let builder = tauri::WebviewWindowBuilder::new(app, &label, url)
+        .title("LAST WORK TABLE")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(800.0, 500.0)
+        .decorations(false)
+        .resizable(true);
+
+    match builder.build() {
+        Ok(window) => {
+            let _ = window.set_focus();
+            log::info!("открыто новое окно «{label}», путь {:?}", path);
+        }
+        Err(e) => {
+            // Окно не создалось — путь остался бы висеть в состоянии и попал
+            // бы в следующее окно. Убираем.
+            app.state::<LaunchState>().take(&label);
+            log::error!("не удалось открыть окно «{label}»: {e}");
+        }
+    }
+}
+
+/// Счётчик окон: каждое новое окно получает свой номер.
+///
+/// Зачем не `get_webview_window("main")`: при повторном запуске из проводника
+/// нужно НОВОЕ окно, а не фокус на существующем. Пользователь открывает второй
+/// проект и ждёт вторую IDE рядом с первой.
+#[derive(Default)]
+pub struct WindowCounter {
+    next: std::sync::atomic::AtomicUsize,
+}
+
+impl WindowCounter {
+    /// Метка для следующего окна: `main`, `main-2`, `main-3`…
+    ///
+    /// Первое окно остаётся `main`: на эту метку завязаны заголовок окна и
+    /// восстановление раскладки, и менять её значило бы ломать совместимость
+    /// с уже сохранёнными настройками.
+    pub fn next_label(&self) -> String {
+        let n = self
+            .next
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if n == 0 {
+            "main".to_string()
+        } else {
+            format!("main-{}", n + 1)
+        }
+    }
 }
 
 #[cfg(test)]

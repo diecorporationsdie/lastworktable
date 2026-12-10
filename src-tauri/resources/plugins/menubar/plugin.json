@@ -1,9 +1,11 @@
 {
   "id": "menubar",
   "name": "Menu Bar",
-  "version": "1.0.0",
-  "description": "Верхнее меню: Файл / Правка / Вид / Помощь, добавляемое плагинами",
+  "version": "1.1.0",
+  "description": "Верхнее меню: Файл / Правка / Вид / Помощь, подменю и история проектов",
   "entry": "index.js",
   "style": "style.css",
-  "provides": [{ "id": "menu.api", "version": "1.0.0", "description": "Добавление меню и пунктов" }]
+  "provides": [
+    { "id": "menu.api", "version": "1.1.0", "description": "Меню, пункты и вложенные подменю" }
+  ]
 }

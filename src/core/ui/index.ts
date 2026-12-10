@@ -14,3 +14,4 @@ export type { UiHostOptions } from './slot';
 export { Titlebar } from './titlebar';
 export { ZIndexPool } from './positioning';
 export { SplashScreen } from './splash';
+export { disableNativeContextMenu } from './context-menu';

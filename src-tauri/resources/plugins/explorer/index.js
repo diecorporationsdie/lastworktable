@@ -27,6 +27,16 @@ import { iconFor } from './lib/icons.js';
 const STORAGE_PROJECT = 'projectPath';
 const STORAGE_EXPANDED = 'expandedPaths';
 const STORAGE_FILTER = 'filter';
+/** История открытых проектов: самые свежие первыми. */
+const STORAGE_RECENT = 'recentProjects';
+
+/**
+ * Сколько проектов помнить.
+ *
+ * Десять — предел, за которым список перестаёт помогать: в меню он уже не
+ * помещается без прокрутки, а найти в нём нужное дольше, чем открыть папку.
+ */
+const RECENT_LIMIT = 10;
 
 /** Каталоги, которые почти никогда не нужны и всегда огромны. */
 const HIDDEN_DIRS = new Set(['node_modules', '.git', '.hg', '.svn', 'target', 'dist', 'build']);
@@ -627,10 +637,46 @@ class ExplorerTree {
       await this.#ctx.storage.set(STORAGE_PROJECT, target);
       // Другие плагины (редактор) подписываются на наблюдение за этим корнем.
       await this.#ctx.storage.set('workspaceRoot', target);
+      await this.#rememberRecent(target);
     }
 
     this.#ctx.events.emit('explorer:rootChanged', { path: target });
     void this.#ctx.io.publish('rootChanged', { path: target });
+    return true;
+  }
+
+  /**
+   * Запомнить проект в истории.
+   *
+   * Путь переносится в начало списка, дубликаты убираются. Открытие одного и
+   * того же проекта дважды не должно давать две строки в меню.
+   *
+   * @param {string} path
+   */
+  async #rememberRecent(path) {
+    const list = await this.recentProjects();
+    const next = [path, ...list.filter((p) => p.toLowerCase() !== path.toLowerCase())];
+    await this.#ctx.storage.set(STORAGE_RECENT, next.slice(0, RECENT_LIMIT));
+  }
+
+  /**
+   * История проектов, самые свежие первыми.
+   *
+   * Читается напрямую из хранилища, а не из кэша в памяти: список нужен
+   * другому плагину (меню), и он должен видеть актуальное состояние, даже
+   * если проекты открывались в другом окне.
+   *
+   * @returns {Promise<string[]>}
+   */
+  async recentProjects() {
+    const stored = await this.#ctx.storage.get(STORAGE_RECENT);
+    if (!Array.isArray(stored)) return [];
+    return stored.filter((item) => typeof item === 'string' && item.trim() !== '');
+  }
+
+  /** Очистить историю проектов. */
+  async clearRecent() {
+    await this.#ctx.storage.set(STORAGE_RECENT, []);
     return true;
   }
 
@@ -1400,6 +1446,13 @@ export async function activate(ctx) {
   ctx.subscriptions.add(
     ctx.commands.register('explorer.focusFilter', () => filterInput.focus(), 'Фильтр по имени'),
   );
+  // История проектов: список читает меню, очистку — пользователь.
+  ctx.subscriptions.add(
+    ctx.commands.register('explorer.recent', () => tree.recentProjects(), 'Недавние проекты'),
+  );
+  ctx.subscriptions.add(
+    ctx.commands.register('explorer.clearRecent', () => tree.clearRecent(), 'Очистить историю проектов'),
+  );
 
   // --- публичный API: чужие пункты контекстного меню ----------------------
 
@@ -1432,6 +1485,8 @@ export async function activate(ctx) {
     },
     /** Корень открытого проекта или `null`. */
     rootPath: () => tree.rootPath,
+    /** История проектов, самые свежие первыми. */
+    recentProjects: () => tree.recentProjects(),
   };
 
   const status = await ctx.capabilities.provide('explorer.api', api);

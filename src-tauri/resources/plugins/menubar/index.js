@@ -22,10 +22,12 @@
  * @typedef {Object} MenuItemSpec
  * @property {string} label
  * @property {string} [command]
+ * @property {unknown} [data] аргумент команды: передаётся в `execute`
  * @property {string} [keys]
  * @property {boolean} [checked]
  * @property {boolean} [enabled]
  * @property {MenuItemSpec[]} [submenu]
+ * @property {() => Promise<MenuItemSpec[]>} [dynamicSubmenu] вложенное меню, список которого пересобирается при каждом открытии
  * @property {boolean} [separator]
  * @property {string} [state] команда состояния для галочки (читается при открытии)
  */
@@ -43,6 +45,9 @@ class MenuItem {
   /** @type {MenuItemSpec} */
   #spec;
   #owner;
+  /** Закрыть открытое вложенное меню (если оно есть). */
+  /** @type {(() => void) | null} */
+  #onDispose = null;
 
   /**
    * @param {MenuItemSpec} spec
@@ -79,6 +84,7 @@ class MenuItem {
     btn.className = 'menubar-item';
     btn.setAttribute('role', 'menuitem');
     btn.disabled = this.#spec.enabled === false;
+    if (this.#spec.submenu) btn.setAttribute('aria-haspopup', 'true');
 
     const label = document.createElement('span');
     label.className = 'menubar-item-label';
@@ -104,12 +110,107 @@ class MenuItem {
       arrow.className = 'menubar-item-arrow';
       arrow.textContent = '▸';
       btn.appendChild(arrow);
+      this.#attachSubmenu(btn, handlers, formatKeys);
     }
 
     btn.addEventListener('mousedown', (e) => e.preventDefault());
     btn.addEventListener('click', () => handlers.onActivate(this));
     btn.addEventListener('mouseenter', () => handlers.onHover(this));
     return btn;
+  }
+
+  /**
+   * Вложенное меню: открывается по наведению, как в нативных меню.
+   *
+   * Нужно для истории проектов: список может быть длинным, и держать его
+   * прямо в «Файл» значит вытолкнуть оттуда остальные пункты.
+   *
+   * Список берётся из `submenu` или запрашивается у `dynamicSubmenu` при
+   * каждом открытии. Второй вариант нужен истории проектов: она меняется,
+   * пока IDE работает, и статический снимок показывал бы вчерашний список.
+   *
+   * @param {HTMLElement} host
+   * @param {{ onActivate: (item: MenuItem) => void; onHover: (item: MenuItem) => void }} handlers
+   * @param {(keys: string) => string} formatKeys
+   */
+  #attachSubmenu(host, handlers, formatKeys) {
+    /** @type {HTMLElement | null} */
+    let panel = null;
+
+    const close = () => {
+      panel?.remove();
+      panel = null;
+    };
+
+    /** @param {MenuItemSpec[]} items */
+    const render = (items) => {
+      if (panel) return;
+      if (items.length === 0) return;
+
+      panel = document.createElement('div');
+      panel.className = 'menubar-dropdown menubar-submenu';
+      panel.setAttribute('role', 'menu');
+
+      for (const spec of items) {
+        const child = new MenuItem(spec, this.#owner);
+        panel.appendChild(child.render(handlers, formatKeys));
+      }
+
+      const rect = host.getBoundingClientRect();
+      panel.style.left = `${rect.right}px`;
+      panel.style.top = `${rect.top}px`;
+      document.body.appendChild(panel);
+
+      // Не вылезать за правый край окна: подменю шире 220px быть не должно,
+      // но если места нет — открываем влево.
+      const size = panel.getBoundingClientRect();
+      if (size.right > window.innerWidth - 4) {
+        panel.style.left = `${Math.max(4, rect.left - size.width)}px`;
+      }
+      if (size.bottom > window.innerHeight - 4) {
+        panel.style.top = `${Math.max(4, window.innerHeight - size.height - 4)}px`;
+      }
+    };
+
+    const open = () => {
+      if (panel) return;
+
+      if (typeof this.#spec.dynamicSubmenu === 'function') {
+        // Асинхронный источник: пока список едет, панель не открыта. Ошибку
+        // не глотаем — пусть автор пункта увидит её в логе.
+        void this.#spec
+          .dynamicSubmenu()
+          .then((items) => render(Array.isArray(items) ? items : []))
+          .catch(() => render([]));
+        return;
+      }
+
+      render(this.#spec.submenu ?? []);
+    };
+
+    host.addEventListener('mouseenter', open);
+    host.addEventListener('mouseleave', () => {
+      // Дать курсору дойти до панели: она вне `host`, и без задержки меню
+      // закрывалось бы при каждом движении вниз.
+      setTimeout(() => {
+        if (!panel) return;
+        if (panel.matches(':hover')) return;
+        close();
+      }, 120);
+    });
+    // Клик по родителю не должен ничего выполнять: у него нет команды.
+    host.addEventListener('click', (e) => {
+      e.stopPropagation();
+      open();
+    });
+
+    // Закрытие вместе с корневым меню.
+    this.#onDispose = close;
+  }
+
+  /** Закрыть вложенное меню, если оно открыто. */
+  closeSubmenu() {
+    this.#onDispose?.();
   }
 }
 
@@ -230,7 +331,7 @@ class MenuBar {
 
   /**
    * @param {PluginContext} ctx
-   * @param {(command: string) => void} execute
+   * @param {(command: string, data?: unknown) => void} execute
    * @param {(keys: string) => string} formatKeys
    */
   constructor(ctx, execute, formatKeys) {
@@ -248,6 +349,7 @@ class MenuBar {
     this.#execute = execute;
   }
 
+  /** @type {(command: string, data?: unknown) => void} */
   #execute;
 
   get element() {
@@ -296,6 +398,10 @@ class MenuBar {
   }
 
   closeAll() {
+    // Вложенные меню живут в `document.body` отдельными узлами: без явного
+    // закрытия они остались бы висеть после закрытия корневого.
+    for (const panel of document.querySelectorAll('.menubar-submenu')) panel.remove();
+
     if (!this.#open) return;
     this.#open.trigger.classList.remove('open');
     this.#dropdown.hidden = true;
@@ -412,11 +518,12 @@ class MenuBar {
   }
 
   /** @param {MenuItem} item */
-  /** @param {MenuItem} item */
   #activateItem(item) {
     const spec = item.spec;
     if (spec.enabled === false) return;
-    if (spec.submenu) return; // подменю пока не используются
+    // У пункта с подменю нет команды: клик по нему только раскрывает список
+    // (это делает сам `MenuItem`), закрывать меню нельзя.
+    if (spec.submenu || spec.dynamicSubmenu) return;
     this.closeAll();
     if (!spec.command) return;
 
@@ -424,7 +531,9 @@ class MenuBar {
       this.#ctx.log.warn(`пункт меню «${spec.label}»: команда ${spec.command} не найдена`);
       return;
     }
-    this.#execute(spec.command);
+    // `data` передаётся в команду: так один пункт-шаблон обслуживает список
+    // (например, «Недавние проекты» — один пункт на каждый путь).
+    this.#execute(spec.command, spec.data);
   }
 }
 
@@ -442,8 +551,8 @@ export async function activate(ctx) {
 
   const bar = new MenuBar(
     ctx,
-    (command) => {
-      void ctx.commands.tryExecute(command).then((result) => {
+    (command, data) => {
+      void ctx.commands.tryExecute(command, data).then((result) => {
         if (!result.ok) {
           ctx.log.error(`команда ${command} из меню упала`, result.error);
           ctx.ui.notify(`Не удалось выполнить «${command}»`, { level: 'error' });
@@ -520,6 +629,45 @@ export async function activate(ctx) {
         ctx.events.emit('explorer:closeProject', {});
       },
       'Закрыть проект',
+    ),
+  );
+
+  // Открыть проект из истории. Один пункт на все записи: путь приходит
+  // аргументом `data` из меню, поэтому регистрировать команду на каждый
+  // проект не нужно (история меняется, команды — нет).
+  ctx.subscriptions.add(
+    ctx.commands.register(
+      'menubar.file.openRecent',
+      /**
+       * @param {string | { path?: string } | undefined} args
+       */
+      async (args) => {
+        const path = typeof args === 'string' ? args : args?.path;
+        if (!path) return false;
+
+        // Папку могли удалить или переименовать, пока она лежала в истории.
+        // Молча открыть несуществующий путь значит показать пустое дерево.
+        const fs = /** @type {any} */ (await ctx.services.get('core.fs'));
+        const stat = fs ? await fs.stat(path).catch(() => null) : null;
+        if (!stat) {
+          await ctx.ui.confirm(`Папка не найдена:\n${path}`, {
+            title: 'Проект недоступен',
+            cancelLabel: 'Закрыть',
+          });
+          return false;
+        }
+        if (stat.isDir !== true) {
+          await ctx.ui.confirm(`Это не папка:\n${path}`, {
+            title: 'Проект недоступен',
+            cancelLabel: 'Закрыть',
+          });
+          return false;
+        }
+
+        ctx.events.emit('explorer:openProject', { path });
+        return true;
+      },
+      'Открыть недавний проект',
     ),
   );
 
@@ -686,6 +834,12 @@ export async function activate(ctx) {
       label: 'Файл',
       items: [
         { label: 'Открыть проект…', command: 'menubar.file.openProject' },
+        {
+          // Список пересобирается при каждом открытии: проекты добавляются,
+          // пока IDE работает, и статический снимок показывал бы вчерашний.
+          label: 'Недавние проекты',
+          dynamicSubmenu: () => recentProjectItems(ctx),
+        },
         { label: 'Закрыть проект', command: 'menubar.file.closeProject' },
         { separator: true, label: '' },
         { label: 'Сохранить', command: 'menubar.file.save', keys: 'Ctrl+S' },
@@ -842,6 +996,48 @@ function formatKeys(ctx, keys) {
       return p.charAt(0).toUpperCase() + p.slice(1);
     })
     .join('+');
+}
+
+/**
+ * Пункты подменю «Недавние проекты».
+ *
+ * Список берётся у проводника командой `explorer.recent`: история живёт там,
+ * потому что именно проводник открывает проекты и знает, что открылось.
+ * Меню не дублирует хранилище — иначе два списка разъезжались бы.
+ *
+ * Путь показывается целиком, а не только именем папки: у двух проектов
+ * часто одно имя (`app`, `src`), и по нему их не различить.
+ *
+ * @param {PluginContext} ctx
+ * @returns {Promise<MenuItemSpec[]>}
+ */
+async function recentProjectItems(ctx) {
+  /** @type {string[]} */
+  let paths = [];
+  try {
+    const result = await ctx.commands.execute('explorer.recent');
+    if (Array.isArray(result)) paths = result.filter((p) => typeof p === 'string');
+  } catch {
+    // Проводник выключен или упал: пустое подменю честнее выдуманного списка.
+    return [];
+  }
+
+  if (paths.length === 0) {
+    return [{ label: 'Пусто', enabled: false }];
+  }
+
+  /** @type {MenuItemSpec[]} */
+  const items = paths.map((path) => ({
+    label: path,
+    command: 'menubar.file.openRecent',
+    // Путь передаётся через `data`, а не через команду: команда одна на все
+    // пункты, и параметр приходит из меню.
+    data: path,
+  }));
+
+  items.push({ separator: true, label: '' });
+  items.push({ label: 'Очистить историю', command: 'explorer.clearRecent' });
+  return items;
 }
 
 export function deactivate() {

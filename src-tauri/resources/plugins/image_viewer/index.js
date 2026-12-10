@@ -375,20 +375,25 @@ export async function activate(ctx) {
     });
   }
 
-  const explorer = await ctx.capabilities.waitFor('explorer.api', { timeoutMs: 1500 });
+  // Ждать нельзя блокирующе: необязательная зависимость не сортирует
+  // активацию, и плагин стартует раньше проводника. Раньше здесь стоял
+  // `waitFor` на 1.5 с — и столько же держалась очередь запуска IDE.
+  ctx.subscriptions.add(
+    ctx.capabilities.onChange((change) => {
+      if (change.type === 'provided' && change.capabilityId === 'explorer.api') {
+        attachMenuItems();
+      }
+    }),
+  );
 
-  if (explorer) {
-    attachMenuItems();
-  } else {
-    ctx.subscriptions.add(
-      ctx.capabilities.onChange((change) => {
-        if (change.type === 'provided' && change.capabilityId === 'explorer.api') {
-          attachMenuItems();
-        }
-      }),
-    );
-    ctx.log.warn('проводник не найден: пункты меню появятся, когда он активируется');
-  }
+  void ctx.capabilities
+    .find('explorer.api')
+    .then((handle) => {
+      if (handle) attachMenuItems();
+    })
+    .catch((error) => {
+      ctx.log.warn('проводник недоступен: пункты меню не добавлены', error);
+    });
 
   // --- Перехват открытия из дерева ----------------------------------------
 

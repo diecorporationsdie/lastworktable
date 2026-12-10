@@ -634,29 +634,40 @@ export async function activate(ctx) {
 
   // --- Меню ---------------------------------------------------------------
 
-  const menu = await ctx.capabilities.waitFor('menu.api', { timeoutMs: 1500 });
-  if (menu) {
-    const menuApi = /** @type {{
-     *   addItem(label: string, item: { label: string; command: string }): boolean;
-     * }} */ (menu.api);
-    menuApi.addItem('Помощь', { label: 'Учебник', command: 'wiki.open' });
-  } else {
-    // Меню может появиться позже: `menubar` — обычный плагин, и порядок
-    // активации не гарантирован, если зависимость необязательная.
-    ctx.subscriptions.add(
-      ctx.capabilities.onChange((change) => {
-        if (change.type !== 'provided' || change.capabilityId !== 'menu.api') return;
-        void ctx.capabilities.find('menu.api').then((handle) => {
-          if (!handle) return;
-          const api = /** @type {{
-           *   addItem(label: string, item: { label: string; command: string }): boolean;
-           * }} */ (handle.api);
-          api.addItem('Помощь', { label: 'Учебник', command: 'wiki.open' });
-        });
-      }),
-    );
-    ctx.log.warn('меню не найдено: «Помощь → Учебник» появится, когда оно активируется');
+  /**
+   * Добавить пункт «Помощь → Учебник».
+   *
+   * Не блокирует активацию: `menubar` — обычный плагин, и ждать его внутри
+   * `activate()` значит держать очередь запуска до истечения таймаута. Пункт
+   * добавляется, когда меню появится.
+   */
+  function addMenuItem(/** @type {any} */ menuApi) {
+    try {
+      menuApi.addItem('Помощь', { label: 'Учебник', command: 'wiki.open' });
+    } catch (error) {
+      ctx.log.warn('не удалось добавить «Помощь → Учебник»', error);
+    }
   }
+
+  // Подписка на появление меню — до первого обращения: меню может появиться
+  // между проверкой и подпиской.
+  ctx.subscriptions.add(
+    ctx.capabilities.onChange((change) => {
+      if (change.type !== 'provided' || change.capabilityId !== 'menu.api') return;
+      void ctx.capabilities.find('menu.api').then((handle) => {
+        if (handle) addMenuItem(handle.api);
+      });
+    }),
+  );
+
+  void ctx.capabilities
+    .find('menu.api')
+    .then((handle) => {
+      if (handle) addMenuItem(handle.api);
+    })
+    .catch((error) => {
+      ctx.log.warn('меню недоступно: «Помощь → Учебник» не добавлен', error);
+    });
 
   // --- Команды ------------------------------------------------------------
 
